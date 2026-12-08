@@ -10,9 +10,9 @@ html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,-apple-system,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.55;font-size:17px}
 a{color:inherit}
 img{max-width:100%;height:auto;display:block}
-body [lang="en"]{display:none}
-html[data-lang="en"] body [lang="en"]{display:revert}
-html[data-lang="en"] body [lang="it"]{display:none}
+body [lang="it"]{display:none}
+html[data-lang="it"] body [lang="it"]{display:revert}
+html[data-lang="it"] body [lang="en"]{display:none}
 .wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
 
 /* nav */
@@ -145,8 +145,8 @@ dialog img{border-radius:10px;max-height:90vh;width:auto}
   table.compat td:first-child{border-top:0;display:block;text-align:left;font-size:16px;padding:12px 0 8px}
   table.compat td:first-child br{display:none}
   table.compat td:first-child .mp{margin-left:8px}
-  table.compat td::before{content:attr(data-it);display:block;margin-bottom:1px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
-  html[data-lang="en"] table.compat td::before{content:attr(data-en)}
+  table.compat td::before{content:attr(data-en);display:block;margin-bottom:1px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+  html[data-lang="it"] table.compat td::before{content:attr(data-it)}
   table.compat td:first-child::before{display:none}
   table.compat td.yes,table.compat td.no{display:flex;justify-content:space-between;align-items:center}
   table.compat td.yes::before,table.compat td.no::before{margin:0}
