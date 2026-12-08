@@ -6,7 +6,7 @@
     try{localStorage.setItem('provino-lang',l);}catch(e){}
   }
   var saved=null; try{saved=localStorage.getItem('provino-lang');}catch(e){}
-  set(saved || ((navigator.language||'it').toLowerCase().indexOf('it')===0 ? 'it' : 'en'));
+  set(saved==='it' ? 'it' : 'en');
   document.querySelectorAll('.lang button').forEach(function(b){b.addEventListener('click',function(){set(b.dataset.set);});});
   var lb=document.getElementById('lb'); if(!lb) return; var li=lb.querySelector('img');
   document.querySelectorAll('.gallery img, .plat img, .flow img').forEach(function(img){
