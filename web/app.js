@@ -1268,7 +1268,7 @@ for(const b of document.querySelectorAll("[data-af]")) b.onclick = ()=>{
 // Si sceglie quale scaricare da qui; la scelta e' la stessa della griglia (picked).
 const cmpSel = [];                       // scatti segnati, al massimo 2
 const CZ = {k:null, x:.5, y:.5};         // zoom (1 = 100%, null = foto intera) e punto al centro (0..1), uguali per le due
-let cmpRun = 0, cmpChose = false;        // cmpRun: ogni apertura ha il suo numero, i caricamenti vecchi si fermano
+let cmpRun = 0;                          // cmpRun: ogni apertura ha il suo numero, i caricamenti vecchi si fermano
 const cpanes = [...document.querySelectorAll("#cmp .cpane")];
 function cmpIsOpen(){ return !$("#cmp").hidden; }
 function cmpGroup(i){ return groups().find(g=>g.base===cmpSel[i]); }
@@ -1296,7 +1296,7 @@ function cmpOpen(){
   if(cmpSel.length!==2 || cmpIsOpen()) return;
   // a sinistra quella che nella griglia viene prima
   const order = groups().map(g=>g.base); cmpSel.sort((a,b)=>order.indexOf(a)-order.indexOf(b));
-  Object.assign(CZ, {k:null, x:.5, y:.5}); cmpChose = false;
+  Object.assign(CZ, {k:null, x:.5, y:.5});
   $("#cmp").hidden = false;
   cmpInfo(); cmpLoad(++cmpRun);
   $("#cclose").focus({preventScroll:true});
@@ -1304,7 +1304,23 @@ function cmpOpen(){
 function cmpClose(){
   $("#cmp").hidden = true; cmpRun++;
   for(const p of cpanes){ const im = p.querySelector("img"); im.removeAttribute("src"); im.dataset.url = ""; im.hidden = true; }
-  if(cmpChose){ cmpSel.length = 0; cmpPaint(); }       // scelta fatta: pronti per il prossimo confronto
+  // pronti per il prossimo confronto: caselle vuote e griglia ferma sulle due foto appena viste
+  const two = cmpSel.splice(0), gs = two.map(b=>groups().find(g=>g.base===b)).filter(Boolean);
+  cmpPaint();
+  if(S.status!=="ready" || !gs.length) return;
+  const main = gs.find(g=>cmpPicked(g).length) || gs[0];      // foto grande: quella scelta, altrimenti la prima
+  setCur(main.base); gridCenter(gs.map(g=>g.base), main.base);
+}
+// porta al centro della griglia le foto indicate; se sono troppo lontane per stare insieme, quella principale
+function gridCenter(bases, main){
+  const box = b=>{ const f = document.querySelector(`.frame[data-b="${CSS.escape(b)}"]`); return f && !f.hidden ? f.getBoundingClientRect() : null; };
+  let rs = bases.map(box).filter(Boolean); if(!rs.length) return;
+  const bar = [$("#bar"), $("#cmpbar")].reduce((h,e)=>h+e.offsetHeight, 0), tr = $("#tray");
+  const top = bar, bottom = innerHeight - (tr.classList.contains("show") ? tr.offsetHeight : 0);
+  const span = ()=>[Math.min(...rs.map(r=>r.top)), Math.max(...rs.map(r=>r.bottom))];
+  let [a,b] = span();
+  if(b-a > bottom-top && box(main)){ rs = [box(main)]; [a,b] = span(); }
+  scrollBy(0, (a+b)/2 - (top+bottom)/2);
 }
 function cmpPicked(g){ return Object.values(g.files).filter(f=>picked.has(f.handle)); }
 function cmpInfo(){
@@ -1329,7 +1345,6 @@ function cmpPick(i, keep){
     if(!on.length){ const w = wanted(g); (w.length ? w : Object.values(g.files)).forEach(f=>picked.add(f.handle)); }
     cmpPicked(o).forEach(f=>picked.delete(f.handle));
   }
-  cmpChose = cmpPicked(g).length + cmpPicked(o).length > 0;
   paint();
 }
 function cmpShow(i, url, low){
