@@ -185,6 +185,8 @@ body.vdrag, body.vdrag *{cursor:col-resize!important;user-select:none!important;
 .vhint{color:var(--ink-soft);font-size:12px;margin:8px 0 0}
 .frame.cur .photo{border-color:#fff;box-shadow:0 0 0 2px var(--ink)}
 .full{position:fixed;inset:0;z-index:20;background:#141413;display:flex;flex-direction:column;padding:14px 18px}
+/* lo sfondo e' sempre scuro: testi e bordi chiari anche col tema chiaro */
+html .full{--ink:#f3f2ec;--ink-soft:#c9c8c0;--line:rgba(255,255,255,.28);--line2:rgba(255,255,255,.18);--fill:rgba(255,255,255,.08);--spin:rgba(255,255,255,.3);color:var(--ink)}
 .rot{display:inline-flex;align-items:center;gap:6px}
 .rot svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .rot.r svg{transform:scaleX(-1)}
@@ -447,7 +449,36 @@ html[data-theme=light] .brand .lg-dark{display:none}
 /* etichette dei file: META sempre su una riga sua a destra, cosi' JPG e RAF restano affiancati anche con la spunta ✓ */
 .kinds .kind.meta{margin-left:auto}
 .kinds .kind:not(.meta){flex:0 1 auto;min-width:0}
-.kinds:has(.kind:not(.meta) ~ .kind:not(.meta)) .kind.meta{flex-basis:100%;text-align:right;border-color:transparent}
+/* riga sotto JPG e RAF: "Compara" a sinistra, META a destra */
+.krow{flex-basis:100%;display:flex;align-items:center;gap:6px}
+.krow .kind.meta{border-color:transparent}
+.cmpk{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:2px 0;font-size:12px;color:var(--ink-soft);white-space:nowrap}
+.cmpk i{width:13px;height:13px;flex:none;box-sizing:border-box;border:1px solid var(--ink-soft);border-radius:3px;display:flex;align-items:center;justify-content:center}
+.cmpk:hover:not(:disabled),.cmpk[aria-checked=true]{color:var(--ink)}
+.cmpk[aria-checked=true]{font-weight:600}
+.cmpk[aria-checked=true] i{background:var(--sel);border-color:var(--sel)}
+.cmpk[aria-checked=true] i::after{content:"";width:7px;height:3px;border:2px solid var(--on-sel);border-top:0;border-right:0;transform:rotate(-45deg) translate(.5px,-1px)}
+.cmpk:disabled{opacity:.4;cursor:default}
+.cmpgo.ready,.cmpgo.ready:hover{background:var(--sel);border-color:var(--sel);color:var(--on-sel)}
+.cmpbar{display:none}
+html.native .cmpbar:not([hidden]){display:flex;justify-content:flex-end;position:sticky;top:0;z-index:2;padding:8px 20px;background:var(--board);box-shadow:0 1px 0 var(--line)}
+html.native body.split .cmpbar{margin-right:var(--vw)}
+html.native .cmpbar .quiet{border:0;border-radius:6px;background:var(--fill);color:var(--ink);font-weight:600;padding:6px 12px}
+html.native .cmpbar .quiet:disabled{opacity:.4}
+html.native .cmpbar .quiet.ready{background:var(--accent);color:#fff}
+/* confronto tra due foto: zoom e spostamento uguali per tutte e due */
+.cmp .chead{margin:0 0 12px}
+.chint{color:var(--ink-soft);font-size:12px}
+.cpct{min-width:104px;text-align:center}
+.cpanes{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cpane{min-width:0;min-height:0;display:flex;flex-direction:column}
+.cbox{position:relative;flex:1;min-height:0;overflow:hidden;cursor:zoom-in;user-select:none;-webkit-user-select:none;touch-action:none}
+.cbox.z{cursor:grab}
+.cbox.drag{cursor:grabbing}
+.cbox img{position:absolute;max-width:none;max-height:none;-webkit-user-drag:none;pointer-events:none}
+.cbox img.low{filter:blur(2px);opacity:.75}
+.cpane.on .cbox{outline:3px solid var(--pencil);outline-offset:-3px}
+.cpane .cpick[aria-pressed=true]{background:var(--pencil);border-color:var(--pencil);color:#fff}
 html.native .kinds{gap:5px}
 html.native .kind.onmac::after{content:none}   /* scaricato: basta il verde, cosi' le etichette restano su una riga */
 html.native.mac .kind{padding:2px 7px}

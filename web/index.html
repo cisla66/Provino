@@ -37,6 +37,7 @@
       <button class="quiet" id="selNone" data-i18n="bar.none"></button>
     </div>
     <span class="hint" data-i18n="bar.hint"></span>
+    <button class="quiet cmpgo" data-cmpgo disabled></button>
     <button class="quiet" id="viewToggle" aria-pressed="false" data-i18n="view.toggle"></button>
   </div>
 </header>
@@ -73,6 +74,9 @@
     </div>
   </form>
 </dialog>
+
+<!-- nelle finestre native (Mac e GNOME) la barra della pagina non c'e': "Compara" resta visibile qui, in cima alla griglia -->
+<div class="cmpbar" id="cmpbar" hidden><button class="quiet cmpgo" data-cmpgo disabled></button></div>
 
 <main id="main"></main>
 
@@ -112,6 +116,39 @@
     <button class="quiet rot" id="frotL" data-i18n-aria="view.rotL" data-i18n-title="view.rotL.tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5v5h5"/><path d="M4.9 9.5a8 8 0 1 1-.6 5"/></svg><span data-i18n="view.rotL.lbl"></span></button>
     <button class="quiet rot r" id="frotR" data-i18n-aria="view.rotR" data-i18n-title="view.rotR.tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5v5h5"/><path d="M4.9 9.5a8 8 0 1 1-.6 5"/></svg><span data-i18n="view.rotR.lbl"></span></button>
     <button class="quiet" id="fclose" data-i18n="view.close"></button>
+  </div>
+</div>
+
+<div class="full cmp" id="cmp" hidden role="dialog" aria-modal="true" data-i18n-aria="cmp.go">
+  <div class="fcap chead">
+    <span class="chint" data-i18n="cmp.hint"></span>
+    <span class="spacer"></span>
+    <button class="quiet" id="czout" data-i18n-aria="cmp.zoomOut" data-i18n-title="cmp.zoomOut.tip">−</button>
+    <button class="quiet cpct" id="czfit" data-i18n-title="cmp.zoomFit.tip"></button>
+    <button class="quiet" id="czin" data-i18n-aria="cmp.zoomIn" data-i18n-title="cmp.zoomIn.tip">+</button>
+    <button class="quiet" id="cclose" data-i18n="view.close"></button>
+  </div>
+  <div class="cpanes">
+    <section class="cpane">
+      <div class="cbox"><img alt="" hidden><span class="vwait" hidden></span><p class="vmsg"></p></div>
+      <div class="fcap">
+        <div class="vtitle"><b></b><span></span></div>
+        <span class="spacer"></span>
+        <button class="quiet rot" data-cturn="-90" data-i18n-aria="view.rotL" data-i18n-title="cmp.rotL.tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5v5h5"/><path d="M4.9 9.5a8 8 0 1 1-.6 5"/></svg><span data-i18n="view.rotL.lbl"></span></button>
+        <button class="quiet rot r" data-cturn="90" data-i18n-aria="view.rotR" data-i18n-title="cmp.rotR.tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5v5h5"/><path d="M4.9 9.5a8 8 0 1 1-.6 5"/></svg><span data-i18n="view.rotR.lbl"></span></button>
+        <button class="quiet cpick" data-cpick></button>
+      </div>
+    </section>
+    <section class="cpane">
+      <div class="cbox"><img alt="" hidden><span class="vwait" hidden></span><p class="vmsg"></p></div>
+      <div class="fcap">
+        <div class="vtitle"><b></b><span></span></div>
+        <span class="spacer"></span>
+        <button class="quiet rot" data-cturn="-90" data-i18n-aria="view.rotL" data-i18n-title="cmp.rotL.tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5v5h5"/><path d="M4.9 9.5a8 8 0 1 1-.6 5"/></svg><span data-i18n="view.rotL.lbl"></span></button>
+        <button class="quiet rot r" data-cturn="90" data-i18n-aria="view.rotR" data-i18n-title="cmp.rotR.tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5v5h5"/><path d="M4.9 9.5a8 8 0 1 1-.6 5"/></svg><span data-i18n="view.rotR.lbl"></span></button>
+        <button class="quiet cpick" data-cpick></button>
+      </div>
+    </section>
   </div>
 </div>
 

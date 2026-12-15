@@ -150,7 +150,7 @@ function build(){
       <div class="dtag"></div><div class="pic"><button class="photo" data-b="${esc(g.base)}" aria-label="${esc(t("select.photo",{name:g.base}))}">${vid? `<span class="vid" aria-hidden="true">▶</span><span class="vidl">${t("video")}</span>` : heifOnly? `<span class="vid" aria-hidden="true">HEIF</span><span class="vidl">${t("heif.nopreview")}</span>` : `<span class="wait"></span>`}</button>
       <svg class="mark" viewBox="0 0 100 70" preserveAspectRatio="none" aria-hidden="true"><rect x="3" y="3" width="94" height="64" rx="4" transform="rotate(-.6 50 35)"/></svg></div>
       <div class="cap"><span class="n">${esc(g.base.replace(/^_/,""))}</span><span class="t">${slotOf(g)? slotOf(g).split("+").map(n=>sdIcon(n)).join("")+" " : ""}${fmtTime(g.date)}</span><span class="film"></span></div>
-      <div class="kinds">${kinds.map(k=>`<button class="kind" data-h="${g.files[k].handle}" aria-pressed="false">${k}${g.files[k].size? " "+fmtSize(g.files[k].size):""}</button>`).join("")}${vid? "" : `<button class="kind meta" data-meta="${esc(g.base)}">META</button>`}</div>
+      <div class="kinds">${kinds.map(k=>`<button class="kind" data-h="${g.files[k].handle}" aria-pressed="false">${k}${g.files[k].size? " "+fmtSize(g.files[k].size):""}</button>`).join("")}${vid? "" : `<span class="krow">${heifOnly? "" : `<button class="cmpk" role="checkbox" aria-checked="false" data-cmp="${esc(g.base)}"><i aria-hidden="true"></i>${t("cmp.go")}</button>`}<button class="kind meta" data-meta="${esc(g.base)}">META</button></span>`}</div>
     </div>`;
   }
   $("#main").innerHTML = `<section class="sheet"><p class="nomatch" id="nomatch" hidden></p>${html}</section>`;
@@ -207,6 +207,7 @@ function paint(){
     for(const k of fr.querySelectorAll(".kind:not(.meta)")){ const f = fm.get(+k.dataset.h); k.hidden = filter!=="both" && f && f.kind!==filter; }
   }
   hideEmptyDays();
+  cmpPaint();
   const nm = $("#nomatch");
   if(nm){ const none = !document.querySelector(".frame:not([hidden])"); nm.hidden = !none;
     if(none) nm.textContent = t(filmFilter ? "nomatch.film" : "nomatch.kind", {kind: filter, film: filmName(filmFilter)}); }
@@ -248,6 +249,9 @@ function selectAll(kind){
 
 let anchor = null, kAnchor = null, suppressClick = false;
 document.addEventListener("click", e=>{
+  const ck = e.target.closest("[data-cmp]");
+  if(ck){ cmpFlag(ck.dataset.cmp); return; }
+  if(e.target.closest("[data-cmpgo]")){ cmpOpen(); return; }
   const mc = e.target.closest("[data-meta]");
   if(mc){ openMeta(mc.dataset.meta); return; }
   const k = e.target.closest(".kind");
@@ -278,6 +282,7 @@ document.addEventListener("click", e=>{
 document.addEventListener("keydown", e=>{
   if(!S || S.status!=="ready" || document.querySelector("dialog[open]")) return;
   if(e.target.closest && e.target.closest("input,textarea,select")) return;
+  if(cmpKey(e)) return;
   if(viewerKey(e)) return;
   if((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==="p"){ e.preventDefault(); pdfAsk(); return; }
   if((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==="a"){ e.preventDefault(); for(const g of groups()) wanted(g).forEach(f=>picked.add(f.handle)); paint(); }
@@ -286,7 +291,7 @@ document.addEventListener("keydown", e=>{
 // selezione con riquadro
 let drag = null;
 document.addEventListener("mousedown", e=>{
-  if(e.button!==0 || !e.target.closest(".sheet") || e.target.closest(".kind")) return;
+  if(e.button!==0 || !e.target.closest(".sheet") || e.target.closest(".kind,.cmpk")) return;
   e.preventDefault();
   drag = {x:e.clientX, y:e.clientY, base:new Set(picked), add:e.shiftKey||e.metaKey||e.ctrlKey, moved:false};
 });
@@ -741,6 +746,9 @@ function render(){
   setTimeout(nativeState, 0);
   // collegamento perso: chiudo la foto a tutto schermo, cosi' si vede subito il messaggio
   if(S.status!=="ready" && !$("#full").hidden){ $("#full").hidden = true; zoomFit($("#fbox")); try{ if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); }catch(e){} }
+  if(S.status!=="ready" && cmpIsOpen()) cmpClose();
+  if(S.status==="setup") cmpSel.length = 0;      // altra fotocamera o altra scheda: si riparte da capo
+  $("#cmpbar").hidden = !(S.status==="ready" && S.files.length);
   layout();
   // nelle app native "Cambia fotocamera" sta solo nella barra della finestra (icona + scritta finche' non si e' dentro)
   const back = NATIVE ? "" : `<button class="linkish" data-change>${t("changeLong")}</button>`;
@@ -1105,10 +1113,12 @@ function applyTurn(){
   for(const id of ["#vpic","#fpic"]) for(const d of [90,180,270]) $(id).classList.toggle("t"+d, a===d);
 }
 function turnCur(d){
-  const g = curGroup(); if(!g || isVideo(g)) return;
+  const g = curGroup(); if(g && !isVideo(g)) turnShot(g, d);
+}
+function turnShot(g, d){
   const a = (turnOf(g) + d + 360) % 360;
   if(a) TURN.set(turnKey(g), a); else TURN.delete(turnKey(g));
-  zoomFit($("#vbox")); zoomFit($("#fbox")); applyTurn();
+  if(g.base===cur){ zoomFit($("#vbox")); zoomFit($("#fbox")); applyTurn(); }
   const im = document.querySelector(`.frame[data-b="${CSS.escape(g.base)}"] .photo img`); if(im && im.dataset.ld) orient(im, g);
 }
 if(window.ResizeObserver){
@@ -1213,6 +1223,194 @@ function cols(){
   const top = fr[0].getBoundingClientRect().top;
   const n = fr.findIndex(f=>Math.abs(f.getBoundingClientRect().top-top) > 5);
   return n>0 ? n : fr.length;
+}
+
+// ---------------------------------------------------------------- confronto tra due foto
+// "Compara" sotto due foto, poi il pulsante in alto: le due foto affiancate, con lo stesso zoom e lo stesso punto.
+// Si sceglie quale scaricare da qui; la scelta e' la stessa della griglia (picked).
+const cmpSel = [];                       // scatti segnati, al massimo 2
+const CZ = {m:1, x:.5, y:.5};            // ingrandimento rispetto alla foto intera e punto al centro (0..1), uguali per le due
+let cmpRun = 0, cmpChose = false;        // cmpRun: ogni apertura ha il suo numero, i caricamenti vecchi si fermano
+const cpanes = [...document.querySelectorAll("#cmp .cpane")];
+function cmpIsOpen(){ return !$("#cmp").hidden; }
+function cmpGroup(i){ return groups().find(g=>g.base===cmpSel[i]); }
+function cmpFlag(base){
+  const i = cmpSel.indexOf(base);
+  if(i>=0) cmpSel.splice(i,1); else if(cmpSel.length<2) cmpSel.push(base);
+  cmpPaint();
+}
+function cmpPaint(){
+  const all = new Set(groups().map(g=>g.base));
+  for(let i=cmpSel.length-1; i>=0; i--) if(!all.has(cmpSel[i])) cmpSel.splice(i,1);
+  const n = cmpSel.length;
+  for(const b of document.querySelectorAll("[data-cmp]")){
+    const on = cmpSel.includes(b.dataset.cmp);
+    b.setAttribute("aria-checked", on); b.disabled = !on && n>=2;
+    b.title = t(b.disabled ? "cmp.flag.max" : "cmp.flag.tip");
+  }
+  for(const b of document.querySelectorAll("[data-cmpgo]")){
+    b.textContent = n ? t("cmp.goN",{n}) : t("cmp.go"); b.title = t("cmp.go.tip");
+    b.disabled = n!==2; b.classList.toggle("ready", n===2);
+  }
+  if(cmpIsOpen()){ if(n===2) cmpInfo(); else cmpClose(); }
+}
+function cmpOpen(){
+  if(cmpSel.length!==2 || cmpIsOpen()) return;
+  // a sinistra quella che nella griglia viene prima
+  const order = groups().map(g=>g.base); cmpSel.sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+  Object.assign(CZ, {m:1, x:.5, y:.5}); cmpChose = false;
+  $("#cmp").hidden = false;
+  cmpInfo(); cmpLoad(++cmpRun);
+  $("#cclose").focus({preventScroll:true});
+}
+function cmpClose(){
+  $("#cmp").hidden = true; cmpRun++;
+  for(const p of cpanes){ const im = p.querySelector("img"); im.removeAttribute("src"); im.dataset.url = ""; im.hidden = true; }
+  if(cmpChose){ cmpSel.length = 0; cmpPaint(); }       // scelta fatta: pronti per il prossimo confronto
+}
+function cmpPicked(g){ return Object.values(g.files).filter(f=>picked.has(f.handle)); }
+function cmpInfo(){
+  cpanes.forEach((p,i)=>{
+    const g = cmpGroup(i); if(!g) return;
+    const m = META[g.base] || {}, on = cmpPicked(g);
+    p.querySelector(".vtitle b").textContent = g.base.replace(/^_/,"");
+    p.querySelector(".vtitle span").textContent = [expoText(m), m.focal ? fmtDec(m.focal)+" mm" : "", fmtTime(g.date)].filter(Boolean).join("  ·  ");
+    const b = p.querySelector("[data-cpick]");
+    b.textContent = on.length ? t("cmp.picked",{k: on.map(f=>f.kind==="HIF"?"HEIF":f.kind).join(" + ")}) : t("cmp.pick");
+    b.title = t(on.length ? "cmp.unpick.tip" : "cmp.pick.tip");
+    b.setAttribute("aria-pressed", on.length>0); p.classList.toggle("on", on.length>0);
+  });
+}
+function cmpPick(i, keep){
+  const g = cmpGroup(i), o = cmpGroup(1-i); if(!g || !o) return;
+  const on = cmpPicked(g);
+  if(on.length && !keep) on.forEach(f=>picked.delete(f.handle));
+  else {
+    // se avevi gia' scelto solo il JPG o solo il RAF, resta cosi'; altrimenti i tipi mostrati nella griglia
+    if(!on.length){ const w = wanted(g); (w.length ? w : Object.values(g.files)).forEach(f=>picked.add(f.handle)); }
+    cmpPicked(o).forEach(f=>picked.delete(f.handle));
+  }
+  cmpChose = cmpPicked(g).length + cmpPicked(o).length > 0;
+  paint();
+}
+function cmpShow(i, url, low){
+  const im = cpanes[i].querySelector("img");
+  im.classList.toggle("low", !!low);
+  if(im.dataset.url===url) return;
+  im.dataset.url = url; im.onload = ()=>{ im.hidden = false; cmpPlace(); }; im.src = url;
+}
+async function cmpLoad(run){
+  const live = ()=>run===cmpRun;
+  const gs = [cmpGroup(0), cmpGroup(1)], z = g=>`b=${encodeURIComponent(g.base)}&z=${(g.files.JPG||g.files.RAF||{}).size||0}`;
+  const msg = (i, text, busy)=>{ cpanes[i].querySelector(".vmsg").textContent = text; cpanes[i].querySelector(".vwait").hidden = !busy; };
+  gs.forEach((g,i)=>{
+    msg(i, "", true);
+    const th = thumbHandle(g); if((S.thumbs_ready||[]).includes(th)) cmpShow(i, `/api/thumb/${th}?${z(g)}`, true);
+    const h = (g.files.JPG||g.files.RAF||Object.values(g.files)[0]).handle;
+    if(!META[g.base]) fetch(`/api/meta/${h}`).then(r=>r.ok?r.json():null).then(m=>{ if(m){ META[g.base] = m; if(live()) cmpInfo(); } }).catch(()=>{});
+  });
+  // una alla volta: il motore prepara una sola foto grande per volta
+  for(let i=0; i<2; i++){
+    const g = gs[i], h = (g.files.JPG||g.files.RAF||Object.values(g.files)[0]).handle;
+    while(live()){
+      const c = bigCache.get(g.base);
+      if(c){ cmpShow(i, c.url, false); msg(i, "", false); break; }
+      try{
+        const r = await fetch(`/api/big/${h}?${z(g)}`);
+        if(r.status===409){
+          const busy = (await r.json()).error==="busy";
+          if(live() && busy) msg(i, t("view.busy"), false);
+          await new Promise(res=>setTimeout(res, busy?2000:300)); continue;
+        }
+        if(!r.ok) throw 0;
+        const kind = r.headers.get("X-Provino-Source") || "JPG", url = URL.createObjectURL(await r.blob());
+        const dim = await new Promise(res=>{ const im=new Image(); im.onload=()=>res([im.naturalWidth, im.naturalHeight]); im.onerror=()=>res([0,0]); im.src=url; });
+        if(!dim[0]){ URL.revokeObjectURL(url); throw 0; }
+        if(bigCache.has(g.base)) URL.revokeObjectURL(url); else remember(g.base, {url, kind, w:dim[0], h:dim[1]});
+      }catch(e){ if(live()) msg(i, t("view.none"), false); break; }
+    }
+  }
+}
+// misure di una foto nel suo riquadro, come si vede (gia' girata); fit = scala della foto intera
+function cmpGeo(i){
+  const p = cpanes[i], box = p.querySelector(".cbox"), im = p.querySelector("img");
+  if(im.hidden || !im.naturalWidth) return null;
+  const a = turnOf(cmpGroup(i)), side = a===90 || a===270, w = im.naturalWidth, h = im.naturalHeight;
+  const W = side ? h : w, H = side ? w : h, bw = box.clientWidth, bh = box.clientHeight;
+  return {box, im, a, w, h, W, H, bw, bh, fit: Math.min(bw/W, bh/H)};
+}
+function cmpFull(){      // ingrandimento che corrisponde al 100% (1 pixel della foto = 1 pixel dello schermo)
+  const v = [0,1].map(cmpGeo).filter(g=>g && !g.im.classList.contains("low")).map(g=>1/(window.devicePixelRatio||1)/g.fit);
+  return v.length ? Math.max(1, ...v) : 0;
+}
+function cmpPlace(){
+  const gs = [0,1].map(cmpGeo), ok = gs.filter(Boolean);
+  // il punto al centro resta dentro la foto: lo stesso limite per tutte e due, cosi' non si sfasano
+  for(const [k,b,d] of [["x","bw","W"],["y","bh","H"]]){
+    const half = Math.min(.5, ...ok.map(g=>g[b]/(2*g[d]*g.fit*CZ.m)));
+    CZ[k] = Math.max(half, Math.min(1-half, CZ[k]));
+  }
+  for(const g of ok){
+    const s = g.fit*CZ.m, VW = g.W*s, VH = g.H*s;
+    const pos = (b,v,c)=> v<=b ? b/2 : Math.min(v/2, Math.max(b-v/2, b/2 + (.5-c)*v));    // centro della foto nel riquadro
+    g.im.style.width = g.w*s+"px"; g.im.style.height = g.h*s+"px";
+    g.im.style.left = pos(g.bw,VW,CZ.x) - g.w*s/2 + "px"; g.im.style.top = pos(g.bh,VH,CZ.y) - g.h*s/2 + "px";
+    g.im.style.transform = g.a ? `rotate(${g.a}deg)` : "";
+    g.box.classList.toggle("z", CZ.m>1);
+  }
+  const full = cmpFull();
+  $("#czfit").textContent = CZ.m<=1 || !full ? t("cmp.fit") : Math.round(CZ.m/full*100)+"%";
+  $("#czout").disabled = CZ.m<=1; $("#czfit").disabled = CZ.m<=1; $("#czin").disabled = !full || CZ.m>=full*2-1e-6;
+}
+// zoom tenendo fermo il punto (cx,cy) dello schermo nella foto i; senza punto, il centro
+function cmpZoom(m, i, cx, cy){
+  const full = cmpFull(); if(!full) return;
+  m = Math.max(1, Math.min(full*2, m));
+  const g = i===undefined ? null : cmpGeo(i);
+  if(g){
+    const r = g.im.getBoundingClientRect(), b = g.box.getBoundingClientRect();
+    const fx = Math.min(1, Math.max(0, (cx-r.left)/r.width)), fy = Math.min(1, Math.max(0, (cy-r.top)/r.height));
+    CZ.x = fx - (cx-b.left-g.bw/2)/(g.W*g.fit*m); CZ.y = fy - (cy-b.top-g.bh/2)/(g.H*g.fit*m);
+  }
+  CZ.m = m; cmpPlace();
+}
+function cmpPan(i, dx, dy){
+  const g = cmpGeo(i); if(!g || CZ.m<=1) return;
+  CZ.x -= dx/(g.W*g.fit*CZ.m); CZ.y -= dy/(g.H*g.fit*CZ.m); cmpPlace();
+}
+cpanes.forEach((p,i)=>{
+  const box = p.querySelector(".cbox");
+  let pan = null;
+  box.addEventListener("pointerdown", e=>{ if(e.button!==0) return; e.preventDefault(); box.setPointerCapture(e.pointerId); pan = {x:e.clientX, y:e.clientY, moved:false}; });
+  box.addEventListener("pointermove", e=>{
+    if(!pan) return;
+    if(!pan.moved && Math.hypot(e.clientX-pan.x, e.clientY-pan.y) < 4) return;
+    pan.moved = true; if(CZ.m>1) box.classList.add("drag");
+    cmpPan(i, e.clientX-pan.x, e.clientY-pan.y); pan.x = e.clientX; pan.y = e.clientY;
+  });
+  box.addEventListener("pointerup", e=>{
+    if(!pan) return; const moved = pan.moved; pan = null; box.classList.remove("drag");
+    if(!moved) cmpZoom(CZ.m>1 ? 1 : cmpFull(), i, e.clientX, e.clientY);
+  });
+  box.addEventListener("pointercancel", ()=>{ pan = null; box.classList.remove("drag"); });
+  // due dita sul trackpad: sposta; pizzico (o Ctrl+rotella): zoom
+  box.addEventListener("wheel", e=>{ e.preventDefault();
+    if(e.ctrlKey) cmpZoom(CZ.m*Math.exp(-e.deltaY*.01), i, e.clientX, e.clientY); else cmpPan(i, -e.deltaX, -e.deltaY); }, {passive:false});
+  p.querySelector("[data-cpick]").onclick = ()=>cmpPick(i);
+  for(const b of p.querySelectorAll("[data-cturn]")) b.onclick = ()=>{ const g = cmpGroup(i); if(g){ turnShot(g, +b.dataset.cturn); cmpPlace(); } };
+});
+if(window.ResizeObserver) new ResizeObserver(()=>{ if(cmpIsOpen()) cmpPlace(); }).observe($("#cmp .cpanes"));
+$("#czin").onclick = ()=>cmpZoom(CZ.m*1.5);
+$("#czout").onclick = ()=>cmpZoom(CZ.m/1.5);
+$("#czfit").onclick = ()=>cmpZoom(1);
+$("#cclose").onclick = cmpClose;
+function cmpKey(e){
+  if(!cmpIsOpen()) return false;       // col confronto aperto i tasti della griglia non agiscono sotto
+  if(e.metaKey || e.ctrlKey || e.altKey) { if("ap".includes(e.key.toLowerCase())) e.preventDefault(); return true; }
+  const f = {Escape: cmpClose, ArrowLeft: ()=>cmpPick(0,true), ArrowRight: ()=>cmpPick(1,true),
+             "+": ()=>cmpZoom(CZ.m*1.5), "=": ()=>cmpZoom(CZ.m*1.5), "-": ()=>cmpZoom(CZ.m/1.5), "0": ()=>cmpZoom(1)}[e.key];
+  if(f){ e.preventDefault(); f(); }
+  return true;
 }
 
 // ---------------------------------------------------------------- metadati e ricetta (META)
