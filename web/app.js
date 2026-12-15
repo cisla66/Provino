@@ -1560,12 +1560,17 @@ function expoText(m){
   if(m.iso) p.push("ISO "+m.iso);
   return p.join("  ·  ");
 }
+function focusText(m){
+  return [m.af_mode && t("af."+m.af_mode), m.af_area && t("af."+m.af_area), m.af_size && t("af.size",{n:m.af_size}),
+          m.af_zone && m.af_zone.join(" × ")].filter(Boolean).join(", ");
+}
 function shotRows(m){
   const r = [];
   if(m.model) r.push(["s.camera", m.model + (m.firmware? `  (firmware ${m.firmware})`:"")]);
   if(m.lens) r.push(["s.lens", m.lens]);
   if(m.focal) r.push(["s.focal", m.focal35 && Math.round(m.focal35)!==Math.round(m.focal) ? t("s.focal35",{mm:fmtDec(m.focal), eq:m.focal35}) : fmtDec(m.focal)+" mm"]);
   const ex = expoText(m); if(ex) r.push(["s.exposure", ex]);
+  const fo = focusText(m); if(fo) r.push(["s.focus", fo]);
   if(m.ev!==undefined) r.push(["s.ev", sgn(m.ev)+" EV"]);
   if(m.program) r.push(["s.program", t("v."+m.program)]);
   if(m.shutter) r.push(["s.shutter", t("v."+m.shutter)]);

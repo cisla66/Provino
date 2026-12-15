@@ -32,6 +32,10 @@ GRAIN_SIZE = {0: "off", 16: "small", 32: "large"}
 SHUTTER = {0: "mechanical", 1: "electronic", 2: "electronic", 3: "efc"}
 DR_PRIO_AUTO = {1: "weak", 2: "strong", 3: "plus"}
 DR_PRIO_FIXED = {1: "weak", 2: "strong"}
+# messa a fuoco: verificati sulla X-Pro3 solo AF-S e punto singolo; gli altri valori vengono da ExifTool (X-T3)
+AF_MODE = {0: "manual", 1: "af_s", 2: "af_c"}
+AF_AREA = {0: "single", 1: "zone", 2: "wide"}
+AF_AREA_OLD = {1: "single", 256: "zone", 512: "wide"}
 EXPO_PROGRAM = {1: "manual", 2: "program", 3: "aperture", 4: "shutter"}
 
 
@@ -147,9 +151,7 @@ def parse(buf):
         if serial:
             meta["serial"] = serial
     meta.update(_recipe(buf))
-    focus = _focus(buf, meta.get("width"), meta.get("height"))
-    if focus:
-        meta["focus"] = focus
+    meta.update(_focus(buf, meta.get("width"), meta.get("height")))
     # verticale? o lo dice l'orientamento (pixel orizzontali da girare) o i pixel sono gia' verticali
     if meta.get("orientation") in (90, 270) or (meta.get("height", 0) > meta.get("width", 0) > 0):
         meta["portrait"] = True
@@ -238,25 +240,42 @@ def _recipe(buf):
 
 
 def _focus(buf, w, h):
-    """Punto AF come frazione (0..1) di larghezza e altezza, nei pixel come sono scritti nel file (prima di
+    """Modo AF, area, dimensione e punto AF (chiavi af_mode, af_area, af_size, af_zone, focus).
+    focus = punto AF come frazione (0..1) di larghezza e altezza, nei pixel come sono scritti nel file (prima di
     girarli secondo l'orientamento). FocusPixel (0x1023) e' nella scala dell'immagine che lo contiene: nel JPG
     6240x4160, nell'anteprima del RAF 4416x2944. Verificato con la X-Pro3 (punto singolo, AF-S), 15 dic 2026.
-    Con la messa a fuoco manuale (0x1021 = 1) non c'e' un punto AF da mostrare."""
+    Con la messa a fuoco manuale non c'e' un punto AF da mostrare."""
+    r = {}
     m = buf.find(b"FUJIFILM\x0c\x00\x00\x00")
-    if m < 0 or not w or not h:
-        return None
+    if m < 0:
+        return r
     mn = buf[m:]
     try:
         (off,) = struct.unpack("<I", mn[8:12])
     except struct.error:
-        return None
+        return r
     d = _ifd(mn, off, "<")
+    fs = _val(d.get(0x102D), "<")      # FocusSettings: modelli recenti; prima c'erano solo 0x1021 e 0x1022
+    if fs is not None and (fs & 0xF) in AF_MODE:
+        r["af_mode"] = AF_MODE[fs & 0xF]
     if _val(d.get(0x1021), "<") == 1:
-        return None
+        r["af_mode"] = "manual"
+    if r.get("af_mode") == "manual":
+        return r
+    area = AF_AREA.get((fs >> 8) & 0xF) if fs is not None else AF_AREA_OLD.get(_val(d.get(0x1022), "<"))
+    if area:
+        r["af_area"] = area
+    if fs is not None and area == "single" and (fs >> 12) & 0xF:
+        r["af_size"] = (fs >> 12) & 0xF
+    if fs is not None and area == "zone" and (fs >> 16) & 0xFF:
+        z = (fs >> 16) & 0xFF
+        r["af_zone"] = [z & 0xF, z >> 5]
+    if not w or not h:
+        return r
     x, y = _val(d.get(0x1023), "<", 0), _val(d.get(0x1023), "<", 1)
-    if not x or not y or x >= w or y >= h:
-        return None
-    return [round(x / w, 4), round(y / h, 4)]
+    if x and y and x < w and y < h:
+        r["focus"] = [round(x / w, 4), round(y / h, 4)]
+    return r
 
 
 def _s8(v):
