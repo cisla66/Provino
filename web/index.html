@@ -25,6 +25,7 @@
         <button data-f="VIDEO" aria-pressed="false" data-i18n="fmt.VIDEO" hidden></button>
       </div>
       <select id="filmSel" class="filmsel" data-i18n-aria="film.filter"></select>
+      <button class="quiet fltgo" data-fltgo aria-expanded="false" aria-controls="fpanel" data-i18n="flt.btn" data-i18n-title="flt.tip"></button>
     </div>
     <div class="grp" role="group" data-i18n-aria="bar.select">
       <span class="lbl" data-i18n="bar.select"></span>
@@ -40,6 +41,7 @@
     <button class="quiet cmpgo" data-cmpgo disabled></button>
     <button class="quiet" id="viewToggle" aria-pressed="false" data-i18n="view.toggle"></button>
   </div>
+  <div class="fbar" data-fbar hidden></div>
 </header>
 <div class="band" id="band" hidden></div>
 
@@ -75,8 +77,15 @@
   </form>
 </dialog>
 
-<!-- nelle finestre native (Mac e GNOME) la barra della pagina non c'e': "Compara" resta visibile qui, in cima alla griglia -->
-<div class="cmpbar" id="cmpbar" hidden><button class="quiet cmpgo" data-cmpgo disabled></button></div>
+<!-- nelle finestre native (Mac e GNOME) la barra della pagina non c'e': "Filtri" e "Compara" restano visibili qui, in cima alla griglia -->
+<div class="cmpbar" id="cmpbar" hidden><button class="quiet fltgo" data-fltgo aria-expanded="false" aria-controls="fpanel" data-i18n="flt.btn" data-i18n-title="flt.tip"></button><div class="fbar" data-fbar hidden></div><button class="quiet cmpgo" data-cmpgo disabled></button></div>
+<!-- filtri per tempo di posa, ISO e focale: un cursore a due estremi per ciascuno, sui valori letti dai file -->
+<div class="fpanel" id="fpanel" role="dialog" data-i18n-aria="flt.btn" hidden>
+  <div class="fr" data-r="exp"></div>
+  <div class="fr" data-r="iso"></div>
+  <div class="fr" data-r="focal"></div>
+  <p class="fnote" id="fnote"></p>
+</div>
 
 <main id="main"></main>
 

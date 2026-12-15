@@ -55,8 +55,7 @@ function groups(){
   for(const f of S.files){ if(!m.has(f.base)) m.set(f.base,{base:f.base,date:f.date,files:{}}); m.get(f.base).files[f.kind]=f; }
   return [...m.values()];
 }
-function thumbHandle(g){
-  const ready = new Set(S.thumbs_ready);
+function thumbHandle(g, ready=new Set(S.thumbs_ready)){
   const hit = Object.values(g.files).find(f=>ready.has(f.handle));
   return (hit || g.files.JPG || g.files.RAF || Object.values(g.files)[0]).handle;
 }
@@ -67,8 +66,15 @@ function sdIcon(n){
 }
 function slotOf(g){ const sl=[...new Set(Object.values(g.files).map(f=>f.slot).filter(n=>n===1||n===2))].sort(); return sl.join("+"); }
 function isVideo(g){ return !g.files.JPG && !g.files.RAF && !g.files.HIF; }
+// lo scatto passa i filtri che valgono per tutto lo scatto (pellicola, tempo, ISO, focale)? Tra filtri diversi vale "e"
+function shotOk(g){
+  if(filmFilter && ((META[g.base]||{}).film||"") !== filmFilter) return false;
+  return rngOk(g);
+}
+// prima di una nuova selezione: tolgo le scelte che si vedono, quelle nascoste dai filtri dello scatto restano
+function dropShown(){ for(const g of groups()) if(shotOk(g)) for(const f of Object.values(g.files)) picked.delete(f.handle); }
 function wanted(g){
-  if(filmFilter && ((META[g.base]||{}).film||"") !== filmFilter) return [];
+  if(!shotOk(g)) return [];
   return Object.values(g.files).filter(f => filter==="both" || f.kind===filter || (filter==="VIDEO" && VIDEO.includes(f.kind)));
 }
 
@@ -184,7 +190,7 @@ function paint(){
   const fm = new Map(S.files.map(f=>[f.handle,f]));
   for(const fr of document.querySelectorAll(".frame")){
     const g = gm.get(fr.dataset.b); if(!g) continue;
-    const th = thumbHandle(g), ph = fr.querySelector(".photo");
+    const th = thumbHandle(g, ready), ph = fr.querySelector(".photo");
     if(ready.has(th) && !fr.classList.contains("video") && !ph.querySelector("img")){ ph.innerHTML = `<img alt="" src="/api/thumb/${th}?b=${encodeURIComponent(g.base)}&z=${(g.files.JPG||g.files.RAF||{}).size||0}" onload="this.dataset.ld=1;orient(this)">`; }
     const im = ph.querySelector("img"); if(im && im.dataset.ld) orient(im, g);
     else if(!S.previews && !ph.querySelector("img") && !ph.querySelector(".nopv")){ ph.innerHTML = `<span class="nopv"><b>${esc(g.base.replace(/^\D+/,""))}</b><small>${fmtTime(g.date)}</small></span>`; }
@@ -208,9 +214,10 @@ function paint(){
   }
   hideEmptyDays();
   cmpPaint();
+  fltPaint();
   const nm = $("#nomatch");
   if(nm){ const none = !document.querySelector(".frame:not([hidden])"); nm.hidden = !none;
-    if(none) nm.textContent = t(filmFilter ? "nomatch.film" : "nomatch.kind", {kind: filter, film: filmName(filmFilter)}); }
+    if(none) nm.textContent = t(rngOn() ? "nomatch.flt" : filmFilter ? "nomatch.film" : "nomatch.kind", {kind: filter, film: filmName(filmFilter)}); }
   viewerPaint();
   const n = picked.size;
   $("#go").disabled = n===0;
@@ -240,9 +247,9 @@ function toggleGroup(base){
   paint();
 }
 function selectAll(kind){
-  picked.clear();
+  dropShown();
   if(filter!=="both" && kind!==filter) setFilter(kind==="both"? "both" : kind);
-  for(const f of S.files)
+  for(const g of groups()) if(shotOk(g)) for(const f of Object.values(g.files))
     if(kind==="both" ? (f.kind==="JPG"||f.kind==="RAF") : kind==="VIDEO" ? VIDEO.includes(f.kind) : f.kind===kind) picked.add(f.handle);
   paint();
 }
@@ -293,7 +300,10 @@ let drag = null;
 document.addEventListener("mousedown", e=>{
   if(e.button!==0 || !e.target.closest(".sheet") || e.target.closest(".kind,.cmpk")) return;
   e.preventDefault();
-  drag = {x:e.clientX, y:e.clientY, base:new Set(picked), add:e.shiftKey||e.metaKey||e.ctrlKey, moved:false};
+  // senza tasti il riquadro sostituisce le scelte che si vedono; quelle nascoste dai filtri restano
+  const add = e.shiftKey||e.metaKey||e.ctrlKey, base = new Set(picked);
+  if(!add) for(const g of groups()) if(shotOk(g)) for(const f of Object.values(g.files)) base.delete(f.handle);
+  drag = {x:e.clientX, y:e.clientY, base, moved:false};
 });
 document.addEventListener("dragstart", e=>{ if(e.target.closest && e.target.closest(".sheet")) e.preventDefault(); });
 document.addEventListener("mousemove", e=>{
@@ -303,7 +313,7 @@ document.addEventListener("mousemove", e=>{
   drag.moved = true;
   const L=Math.min(e.clientX,drag.x), T=Math.min(e.clientY,drag.y), W=Math.abs(dx), H=Math.abs(dy);
   const band = $("#band"); band.hidden=false; Object.assign(band.style,{left:L+"px",top:T+"px",width:W+"px",height:H+"px"});
-  picked = drag.add? new Set(drag.base) : new Set();
+  picked = new Set(drag.base);
   for(const fr of document.querySelectorAll(".frame")){
     const r = fr.querySelector(".photo").getBoundingClientRect();
     if(r.right>L && r.left<L+W && r.bottom>T && r.top<T+H){ const g = groups().find(x=>x.base===fr.dataset.b); if(g) wanted(g).forEach(f=>picked.add(f.handle)); }
@@ -314,7 +324,7 @@ document.addEventListener("mouseup", ()=>{
   if(drag && drag.moved){ suppressClick = true; setTimeout(()=>suppressClick=false, 50); }
   drag = null; $("#band").hidden = true;
 });
-$("#selNew").onclick = ()=>{ picked.clear(); for(const g of groups()) for(const f of wanted(g)) if(!f.on_mac) picked.add(f.handle); paint(); };
+$("#selNew").onclick = ()=>{ dropShown(); for(const g of groups()) for(const f of wanted(g)) if(!f.on_mac) picked.add(f.handle); paint(); };
 $("#selNone").onclick = ()=>{ picked.clear(); paint(); };
 $("#selDate").onclick = ()=>openByDate();
 
@@ -332,14 +342,14 @@ function openByDate(){
     return `<label class="bdrow${f?"":" off"}"><input type="checkbox" value="${esc(d.k)}"${f?"":" disabled"}${all?" checked":""}>
       <span class="bddot" style="background:${dayColor(i)}"></span><b>${esc(fmtDay(d.k+"T000000")||t("nodate"))}</b>
       <span class="cnt">${t("bydate.row",{p,f})}</span></label>`; }).join("");
-  const note = [filter!=="both" ? filter : "", filmFilter ? filmName(filmFilter) : ""].filter(Boolean).join(", ");
+  const note = [filter!=="both" ? filter : "", filmFilter ? filmName(filmFilter) : "", ...RNG.filter(k=>rng[k]).map(rngText)].filter(Boolean).join(", ");
   $("#bdNote").textContent = note ? t("bydate.filter",{k:note}) : "";
   const chosen = ()=>{ const ks = new Set([...list.querySelectorAll("input:checked")].map(i=>i.value));
     return gs.filter(g=>ks.has((g.date||"").slice(0,8)) && wanted(g).length); };
   const upd = ()=>{ const n = chosen().length; $("#bdGo").textContent = n? t("bydate.go",{n}) : t("bydate.go0"); $("#bdGo").disabled = !n; };
   list.querySelectorAll("input").forEach(i=>i.onchange=upd); upd();
   $("#bdCancel").onclick = ()=>dlg.close();
-  $("#bdForm").onsubmit = ev=>{ ev.preventDefault(); picked.clear();
+  $("#bdForm").onsubmit = ev=>{ ev.preventDefault(); dropShown();
     for(const g of chosen()) wanted(g).forEach(f=>picked.add(f.handle)); dlg.close(); paint(); };
   dlg.showModal();
 }
@@ -696,14 +706,15 @@ function nativeState(){
   };
   if(ready){
     const files = S.files||[];
-    const nK = k => files.filter(f=>k==="VIDEO"? VIDEO.includes(f.kind) : f.kind===k).length;
+    const okF = new Set(); for(const g of groups()) if(shotOk(g)) for(const f of Object.values(g.files)) okF.add(f.handle);
+    const nK = k => files.filter(f=>okF.has(f.handle)).filter(f=>k==="VIDEO"? VIDEO.includes(f.kind) : f.kind===k).length;
     const sel = $("#filmSel");
     st.filter = filter;
     st.hasVideo = files.some(f=>VIDEO.includes(f.kind));
     st.films = sel && !sel.hidden ? [...sel.options].map(o=>[o.value, o.textContent]) : [];
     st.film = filmFilter || "";
     st.counts = {JPG:nK("JPG"), RAF:nK("RAF"), HIF:nK("HIF"), VIDEO:nK("VIDEO"),
-                 both:nK("JPG")+nK("RAF"), fresh:files.filter(f=>!f.on_mac).length};
+                 both:nK("JPG")+nK("RAF"), fresh:files.filter(f=>!f.on_mac && okF.has(f.handle)).length};
     st.picked = picked.size;
     st.sum = (go.querySelector("small")||{}).textContent || "";
   }
@@ -749,6 +760,7 @@ function render(){
   if(S.status!=="ready" && cmpIsOpen()) cmpClose();
   if(S.status==="setup") cmpSel.length = 0;      // altra fotocamera o altra scheda: si riparte da capo
   $("#cmpbar").hidden = !(S.status==="ready" && S.files.length);
+  if(S.status!=="ready"){ $("#fpanel").hidden = true; if(S.status==="setup") for(const k of RNG) rng[k] = null; }   // altra fotocamera o scheda: si riparte senza questi filtri
   layout();
   // nelle app native "Cambia fotocamera" sta solo nella barra della finestra (icona + scritta finche' non si e' dentro)
   const back = NATIVE ? "" : `<button class="linkish" data-change>${t("changeLong")}</button>`;
@@ -1503,6 +1515,104 @@ async function loadMeta(){
   filmOptions();
   if(S && S.status==="ready" && built) paint();
 }
+// ---------------------------------------------------------------- filtri per tempo di posa, ISO e focale (1.1.5)
+// Cursori a due estremi sui valori che ci sono davvero nei file. rng[k] = [da, a]; null = estremo aperto, cosi' i dati
+// che arrivano dopo (si leggono in sottofondo) allargano da soli l'intervallo. I filtri non toccano le scelte (picked).
+const RNG = ["exp","iso","focal"], rng = {exp:null, iso:null, focal:null};
+function rngVal(k, g){
+  const m = META[g.base]; if(!m) return null;
+  const v = k==="exp" ? m.exposure : k==="iso" ? m.iso : m.focal;
+  if(!(v>0)) return null;                       // obiettivi manuali senza contatti: focale 0
+  // stesso valore scritto = stesso valore del filtro (1/400 resta 1/400 anche se il file ha 0,002499)
+  return k==="exp" ? (v>=.3 ? Math.round(v*10)/10 : 1/Math.round(1/v)) : k==="focal" ? Math.round(v*10)/10 : v;
+}
+function rngFmt(k, v){ return k==="exp" ? (v>=.3 ? fmtDec(v) : "1/"+Math.round(1/v))+" s" : k==="focal" ? fmtDec(v)+" mm" : String(v); }
+function rngOn(){ return RNG.some(k=>rng[k]); }
+function rngOk(g){
+  for(const k of RNG){
+    const r = rng[k]; if(!r) continue;
+    const v = rngVal(k, g);
+    if(v===null || (r[0]!==null && v<r[0]) || (r[1]!==null && v>r[1])) return false;
+  }
+  return true;
+}
+function rngText(k, bare){
+  const r = rng[k]; if(!r) return t("flt.all");
+  const [a,b] = r, p = k==="exp" ? "flt.exp." : "flt.", n = k==="iso" && !bare ? "ISO " : "";
+  if(a!==null && b!==null) return n + (a===b ? rngFmt(k,a) : rngFmt(k,a)+" – "+rngFmt(k,b));
+  return n + (a!==null ? t(p+"ge",{v:rngFmt(k,a)}) : t(p+"le",{v:rngFmt(k,b)}));
+}
+function rngVals(k, gs){ const s = new Set(); for(const g of gs){ const v = rngVal(k,g); if(v!==null) s.add(v); } return [...s].sort((a,b)=>a-b); }
+const rngV = {exp:[], iso:[], focal:[]};
+function fltPaint(){
+  const gs = groups(), photos = gs.filter(g=>!isVideo(g)), read = photos.filter(g=>META[g.base]).length, open = !$("#fpanel").hidden;
+  const on = RNG.filter(k=>rng[k]).length;
+  for(const b of document.querySelectorAll("[data-fltgo]")){ b.textContent = t("flt.btn") + (on ? " · "+on : ""); b.classList.toggle("on", on>0); b.setAttribute("aria-expanded", open); }
+  if(open){
+    let rows = 0;
+    for(const k of RNG){
+      const row = document.querySelector(`.fr[data-r=${k}]`), v = rngV[k] = rngVals(k, gs), r = rng[k];
+      row.hidden = v.length<2; if(row.hidden) continue;
+      rows++;
+      if(!row.firstChild) row.innerHTML = `<div class="frt"><b></b><span></span></div><div class="dual"><i></i><input type="range" min="0" step="1"><input type="range" min="0" step="1"></div><div class="fre"><span></span><span></span></div>`;
+      const top = v.length-1, [lo,hi] = row.querySelectorAll("input");
+      const a = !r || r[0]===null ? 0 : Math.min(top, Math.max(0, v.findIndex(x=>x>=r[0]))), bi = v.filter(x=>r && r[1]!==null && x<=r[1]).length-1;
+      const b = !r || r[1]===null ? top : Math.max(a, bi);
+      lo.max = hi.max = top; lo.value = a; hi.value = b;
+      lo.setAttribute("aria-label", t("flt.min",{k:t("flt."+k)})); hi.setAttribute("aria-label", t("flt.max",{k:t("flt."+k)}));
+      lo.setAttribute("aria-valuetext", rngFmt(k,v[a])); hi.setAttribute("aria-valuetext", rngFmt(k,v[b]));
+      lo.style.zIndex = a>top/2 ? 2 : 1; hi.style.zIndex = a>top/2 ? 1 : 2;     // se si toccano resta sopra quello che si puo' ancora muovere
+      const bar = row.querySelector(".dual i"); bar.style.left = `calc(9px + (100% - 18px)*${a/top})`; bar.style.right = `calc(9px + (100% - 18px)*${1-b/top})`;
+      row.querySelector("b").textContent = t("flt."+k); row.querySelector(".frt span").textContent = rngText(k, true);
+      const e = row.querySelectorAll(".fre span"); e[0].textContent = rngFmt(k,v[0]); e[1].textContent = rngFmt(k,v[top]);
+    }
+    const note = !read ? t("flt.nodata") : read<photos.length ? t("flt.reading",{n:read, tot:photos.length}) : !rows ? t("flt.same") : "";
+    $("#fnote").textContent = note; $("#fnote").hidden = !note;
+  }
+  // filtri attivi: uno per etichetta, con quanti scatti restano
+  const chips = [filter!=="both" && ["kind", filter==="VIDEO" ? t("fmt.VIDEO") : filter], filmFilter && ["film", filmName(filmFilter)], ...RNG.map(k=>rng[k] && [k, rngText(k)])].filter(Boolean);
+  const miss = filmFilter || on ? photos.filter(g=>!META[g.base] || RNG.some(k=>rng[k] && rngVal(k,g)===null)).length : 0;
+  const html = !chips.length ? "" : `<span class="fcount">${esc(t("flt.count",{n:gs.filter(g=>wanted(g).length).length, tot:gs.length}))}</span>`
+    + chips.map(([k,x])=>`<button class="chip" data-unflt="${k}" title="${esc(t("flt.rm",{k:x}))}" aria-label="${esc(t("flt.rm",{k:x}))}">${esc(x)}<span aria-hidden="true">×</span></button>`).join("")
+    + (miss ? `<span class="fmiss" title="${esc(t("flt.missing.title"))}">${esc(t("flt.missing",{n:miss}))}</span>` : "")
+    + `<button class="chip clr" data-unflt="all">${esc(t("flt.reset"))}</button>`;
+  for(const b of document.querySelectorAll("[data-fbar]")){ b.hidden = !html; if(b.dataset.html!==html){ b.dataset.html = html; b.innerHTML = html; } }
+  if(open){   // sotto il pulsante; nelle finestre native sotto tutta la riga, per non coprire i filtri attivi
+    const p = $("#fpanel"), btn = [...document.querySelectorAll("[data-fltgo]")].find(b=>b.offsetParent), r = btn.getBoundingClientRect();
+    p.style.top = (NATIVE || !btn.closest("#bar") ? $("#cmpbar").getBoundingClientRect().bottom : r.bottom)+6+"px";
+    p.style.left = Math.max(8, Math.min(r.left, innerWidth-p.offsetWidth-8))+"px";
+  }
+}
+let fltT = 0;
+$("#fpanel").addEventListener("input", e=>{
+  const row = e.target.closest(".fr"); if(!row) return;
+  const k = row.dataset.r, v = rngV[k], [lo,hi] = row.querySelectorAll("input");
+  let a = +lo.value, b = +hi.value;
+  if(a>b){ if(e.target===lo) a = b; else b = a; }        // i due estremi non si scavalcano
+  rng[k] = a===0 && b===v.length-1 ? null : [a===0 ? null : v[a], b===v.length-1 ? null : v[b]];
+  lo.value = a; hi.value = b;
+  if(!fltT) fltT = setTimeout(()=>{ fltT = 0; paint(); }, 30);      // trascinando arrivano molti eventi: ridisegno ogni tanto
+});
+function fltReset(k){
+  if(k==="kind" || k==="all") setFilter("both");
+  if(k==="film" || k==="all"){ filmFilter = ""; filmOptions(); }
+  for(const r of RNG) if(k===r || k==="all") rng[r] = null;
+  if(S && S.status==="ready") paint();
+}
+function fltOpen(btn){
+  $("#fpanel").hidden = !btn;
+  if(S && S.status==="ready") fltPaint();
+}
+document.addEventListener("click", e=>{
+  const go = e.target.closest("[data-fltgo]"), un = e.target.closest("[data-unflt]");
+  if(go) fltOpen($("#fpanel").hidden ? go : null);
+  else if(un) fltReset(un.dataset.unflt);
+});
+document.addEventListener("mousedown", e=>{ if(!$("#fpanel").hidden && !e.target.closest("#fpanel,[data-fltgo],[data-fbar]")) fltOpen(null); });
+addEventListener("resize", ()=>{ if(!$("#fpanel").hidden) fltOpen(null); });
+// Esc chiude il pannello e basta: non deve togliere anche le scelte
+document.addEventListener("keydown", e=>{ if(e.key==="Escape" && !$("#fpanel").hidden){ e.preventDefault(); e.stopPropagation(); fltOpen(null); } }, true);
+
 function filmOptions(){
   const sel = $("#filmSel"); if(!sel) return;
   const count = {};
