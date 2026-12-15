@@ -164,6 +164,12 @@ body.split .tray{right:var(--vw)}
 body.vdrag, body.vdrag *{cursor:col-resize!important;user-select:none!important;-webkit-user-select:none!important}
 .vimg{position:relative;flex:1;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
 .vimg img{max-width:100%;max-height:100%;object-fit:contain;display:block;-webkit-user-drag:none;box-shadow:0 2px 14px rgba(0,0,0,.35)}
+/* foto girata a mano: di lato, i limiti di larghezza e altezza del riquadro si scambiano (--bw/--bh da app.js) */
+.vimg img.t90,.vimg img.t270{max-width:var(--bh,100%);max-height:var(--bw,100%);flex-shrink:0}
+.vimg.z img.t90,.vimg.z img.t270{max-width:none;max-height:none}
+.vimg img.t90{transform:rotate(90deg)}
+.vimg img.t180{transform:rotate(180deg)}
+.vimg img.t270{transform:rotate(-90deg)}
 .vimg img.low{filter:blur(2px);opacity:.75}
 .vimg.z{cursor:grab;display:block}
 .vimg.z.drag{cursor:grabbing}
@@ -235,7 +241,11 @@ body.metaon{--vw:min(76vw,calc(100vw - 220px))}
 .frame.vert .photo{background:#3f403c}
 .photo img.r90{transform:rotate(90deg)}
 .photo img.r270{transform:rotate(-90deg)}
-.photo img.r180{transform:rotate(180deg)}
+.photo img.r180,.photo img.port180{transform:rotate(180deg)}
+.photo img.port180{width:44.444%;height:100%;object-fit:cover}
+.photo img.port90,.photo img.port270{width:66.667%;height:150%;flex-shrink:0;object-fit:cover}
+.photo img.port90{transform:rotate(90deg)}
+.photo img.port270{transform:rotate(-90deg)}
 
 /* pannello in basso: durante il download barra; a fine download riquadro di riepilogo */
 .trIcon{display:none;flex:none;width:34px;height:34px;border-radius:50%;place-content:center;font-weight:700;font-size:18px;color:#fff}

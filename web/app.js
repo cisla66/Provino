@@ -186,7 +186,7 @@ function paint(){
     const g = gm.get(fr.dataset.b); if(!g) continue;
     const th = thumbHandle(g), ph = fr.querySelector(".photo");
     if(ready.has(th) && !fr.classList.contains("video") && !ph.querySelector("img")){ ph.innerHTML = `<img alt="" src="/api/thumb/${th}?b=${encodeURIComponent(g.base)}&z=${(g.files.JPG||g.files.RAF||{}).size||0}" onload="this.dataset.ld=1;orient(this)">`; }
-    const im = ph.querySelector("img"); if(im && im.dataset.ld) orient(im);
+    const im = ph.querySelector("img"); if(im && im.dataset.ld) orient(im, g);
     else if(!S.previews && !ph.querySelector("img") && !ph.querySelector(".nopv")){ ph.innerHTML = `<span class="nopv"><b>${esc(g.base.replace(/^\D+/,""))}</b><small>${fmtTime(g.date)}</small></span>`; }
     let any=false;
     for(const k of fr.querySelectorAll(".kind:not(.meta)")){
@@ -878,6 +878,8 @@ function viewerPaint(){
   const on = g && wanted(g).some(f=>picked.has(f.handle));
   for(const id of ["#vsel","#fsel"]){ const b=$(id); b.textContent = t(on?"view.selected":"view.sel"); b.setAttribute("aria-pressed", !!on); b.disabled = !g; }
   $("#vfull").disabled = !g;
+  $("#vrot").disabled = $("#frot").disabled = !g || isVideo(g);
+  applyTurn();
   const name = g ? g.base.replace(/^_/,"") : "";
   const c = g && bigCache.get(g.base);
   const src = c ? `${t(c.kind==="RAF"?"view.srcRAF":"view.srcJPG")}, ${c.w}×${c.h} px` : (g? fmtDay(g.date)+" "+fmtTime(g.date) : "");
@@ -1093,6 +1095,27 @@ async function prefetchNext(){
   prefetching = null;
 }
 
+// ------ rotazione a mano: solo in visualizzazione, i file non cambiano. Vale finche' Provino resta aperto.
+// Serve quando la fotocamera ha segnato come orizzontale una foto verticale (succede puntandola verso il basso).
+const TURN = new Map();     // scatto -> gradi in senso orario, in piu' rispetto all'orientamento del file
+function turnKey(g){ return [g.base, g.date||"", (g.files.JPG||g.files.RAF||{}).size||0].join("|"); }   // lo stesso nome puo' tornare su un'altra scheda
+function turnOf(g){ return g ? TURN.get(turnKey(g))||0 : 0; }
+function applyTurn(){
+  const a = turnOf(curGroup());
+  for(const id of ["#vpic","#fpic"]) for(const d of [90,180,270]) $(id).classList.toggle("t"+d, a===d);
+}
+function turnCur(d){
+  const g = curGroup(); if(!g || isVideo(g)) return;
+  const a = (turnOf(g) + d + 360) % 360;
+  if(a) TURN.set(turnKey(g), a); else TURN.delete(turnKey(g));
+  zoomFit($("#vbox")); zoomFit($("#fbox")); applyTurn();
+  const im = document.querySelector(`.frame[data-b="${CSS.escape(g.base)}"] .photo img`); if(im && im.dataset.ld) orient(im, g);
+}
+if(window.ResizeObserver){
+  const ro = new ResizeObserver(es=>{ for(const e of es){ e.target.style.setProperty("--bw", e.contentRect.width+"px"); e.target.style.setProperty("--bh", e.contentRect.height+"px"); } });
+  ro.observe($("#vbox")); ro.observe($("#fbox"));
+}
+
 // ------ zoom al 100% e spostamento
 function zoomFit(box){
   box.classList.remove("z","drag");
@@ -1104,25 +1127,29 @@ function zoomAt(box, cx, cy){
   const ib = img.getBoundingClientRect(), bb = box.getBoundingClientRect();
   const fx = Math.min(1, Math.max(0, (cx-ib.left)/ib.width)), fy = Math.min(1, Math.max(0, (cy-ib.top)/ib.height));
   const dpr = window.devicePixelRatio || 1;
-  const W = img.naturalWidth/dpr, H = img.naturalHeight/dpr;
+  const iw = img.naturalWidth/dpr, ih = img.naturalHeight/dpr, side = sideways(img);
+  const W = side ? ih : iw, H = side ? iw : ih;      // misure come si vedono, gia' girate
   box.classList.add("z");
-  img.style.width = W+"px"; img.style.height = H+"px";
+  img.style.width = iw+"px"; img.style.height = ih+"px";
   place(box, (cx-bb.left) - fx*W, (cy-bb.top) - fy*H);
 }
+function sideways(img){ return img.classList.contains("t90") || img.classList.contains("t270"); }
 function place(box, x, y){
   const img = box.querySelector("img"), bw = box.clientWidth, bh = box.clientHeight;
-  const W = parseFloat(img.style.width), H = parseFloat(img.style.height);
+  const iw = parseFloat(img.style.width), ih = parseFloat(img.style.height), side = sideways(img);
+  const W = side ? ih : iw, H = side ? iw : ih;
   x = W<=bw ? (bw-W)/2 : Math.min(0, Math.max(bw-W, x));
   y = H<=bh ? (bh-H)/2 : Math.min(0, Math.max(bh-H, y));
-  img.style.left = x+"px"; img.style.top = y+"px";
+  box.dataset.x = x; box.dataset.y = y;
+  // la rotazione gira attorno al centro: sposto il riquadro dell'immagine in modo che l'angolo visibile cada in x,y
+  img.style.left = x+(W-iw)/2+"px"; img.style.top = y+(H-ih)/2+"px";
 }
 for(const id of ["#vbox","#fbox"]){
   const box = $(id);
   let pan = null;
   box.addEventListener("mousedown", e=>{
     if(e.button!==0) return; e.preventDefault();
-    const img = box.querySelector("img");
-    pan = {x:e.clientX, y:e.clientY, l:parseFloat(img.style.left)||0, t:parseFloat(img.style.top)||0, moved:false};
+    pan = {x:e.clientX, y:e.clientY, l:+box.dataset.x||0, t:+box.dataset.y||0, moved:false};
   });
   addEventListener("mousemove", e=>{
     if(!pan) return;
@@ -1158,6 +1185,7 @@ document.addEventListener("dblclick", e=>{
 });
 $("#vfull").onclick = openFull;
 $("#fclose").onclick = closeFull;
+$("#vrot").onclick = $("#frot").onclick = e=>turnCur(e.shiftKey ? 90 : -90);
 $("#fprev").onclick = ()=>step(-1);
 $("#fnext").onclick = ()=>step(1);
 $("#vsel").onclick = $("#fsel").onclick = toggleCur;
@@ -1169,6 +1197,7 @@ function viewerKey(e){
   if(k==="ArrowRight" || k==="ArrowDown"){ e.preventDefault(); step(k==="ArrowDown" && !fullOpen() ? cols() : 1); return true; }
   if(k==="ArrowLeft" || k==="ArrowUp"){ e.preventDefault(); step(k==="ArrowUp" && !fullOpen() ? -cols() : -1); return true; }
   if(k===" "){ e.preventDefault(); if(!cur) step(0); else toggleCur(); return true; }
+  if(k==="r" || k==="R"){ e.preventDefault(); turnCur(e.shiftKey ? 90 : -90); return true; }
   // F come il clic del mouse: dalla griglia apre la foto intera; nella foto intera alterna 100% e foto intera.
   // Per tornare alla griglia: Esc.
   if(k==="f" || k==="F"){ e.preventDefault(); if(!cur) step(0);
@@ -1326,17 +1355,23 @@ function renderMeta(){
 //  - miniatura gia' dritta (verticale, o orizzontale con bande nere ai lati) -> la ritaglio in verticale.
 //    Via cavo il Mac (ImageCaptureCore) la manda gia' verticale: verificato con la X-Pro3, 2 nov 2026.
 // In entrambi i casi la foto occupa una cornice verticale al centro del provino, cosi' si vede che e' verticale.
-function orient(img){
+function orient(img, g){
   const fr = img.closest(".frame"), m = fr && META[fr.dataset.b];
+  if(!g && fr && TURN.size) g = groups().find(x=>x.base===fr.dataset.b);
+  const turn = turnOf(g);   // rotazione scelta a mano
   let cls = "";
-  if(m && img.naturalWidth){
+  if((m || turn) && img.naturalWidth){
     const landscapeThumb = img.naturalWidth > img.naturalHeight;
-    if(m.portrait) cls = !landscapeThumb || pillarbox(img) ? "port" : (m.orientation===270 ? "r270" : "r90");
-    else if(m.orientation===180) cls = "r180";
+    const upright = m && m.portrait ? !landscapeThumb || pillarbox(img) : !!turn && !landscapeThumb;   // miniatura gia' dritta e verticale
+    if(upright) cls = "port" + (turn || "");
+    else {
+      const a = ((m && m.portrait ? (m.orientation===270 ? 270 : 90) : m && m.orientation===180 ? 180 : 0) + turn) % 360;
+      cls = a ? "r"+a : "";
+    }
   }
   if((img.dataset.rot||"") !== cls){
-    img.classList.remove("r90","r180","r270","port"); if(cls) img.classList.add(cls); img.dataset.rot = cls;
-    if(fr) fr.classList.toggle("vert", cls==="port" || cls==="r90" || cls==="r270");
+    img.classList.remove("r90","r180","r270","port","port90","port180","port270"); if(cls) img.classList.add(cls); img.dataset.rot = cls;
+    if(fr) fr.classList.toggle("vert", ["port","port180","r90","r270"].includes(cls));
   }
 }
 function pillarbox(img){
