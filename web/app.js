@@ -1033,7 +1033,7 @@ function drawHisto(){
     cv.parentElement.classList.toggle("low", h.low);
   }
 }
-for(const id of ["#vpic","#fpic"]){ const im = $(id); if(im) im.addEventListener("load", ()=>setTimeout(drawHisto, 0)); }
+for(const id of ["#vpic","#fpic"]){ const im = $(id); if(im) im.addEventListener("load", ()=>{ afPaint(); setTimeout(drawHisto, 0); }); }
 
 function showImg(which, url, low){
   const img = $(which==="v"?"#vpic":"#fpic");
@@ -1111,6 +1111,7 @@ function turnOf(g){ return g ? TURN.get(turnKey(g))||0 : 0; }
 function applyTurn(){
   const a = turnOf(curGroup());
   for(const id of ["#vpic","#fpic"]) for(const d of [90,180,270]) $(id).classList.toggle("t"+d, a===d);
+  afPaint();
 }
 function turnCur(d){
   const g = curGroup(); if(g && !isVideo(g)) turnShot(g, d);
@@ -1122,7 +1123,7 @@ function turnShot(g, d){
   const im = document.querySelector(`.frame[data-b="${CSS.escape(g.base)}"] .photo img`); if(im && im.dataset.ld) orient(im, g);
 }
 if(window.ResizeObserver){
-  const ro = new ResizeObserver(es=>{ for(const e of es){ e.target.style.setProperty("--bw", e.contentRect.width+"px"); e.target.style.setProperty("--bh", e.contentRect.height+"px"); } });
+  const ro = new ResizeObserver(es=>{ for(const e of es){ e.target.style.setProperty("--bw", e.contentRect.width+"px"); e.target.style.setProperty("--bh", e.contentRect.height+"px"); } afPaint(); });
   ro.observe($("#vbox")); ro.observe($("#fbox"));
 }
 
@@ -1130,6 +1131,7 @@ if(window.ResizeObserver){
 function zoomFit(box){
   box.classList.remove("z","drag");
   const img = box.querySelector("img"); img.style.cssText = "";
+  afPaint();
 }
 function zoomAt(box, cx, cy){
   const img = box.querySelector("img");
@@ -1153,6 +1155,7 @@ function place(box, x, y){
   box.dataset.x = x; box.dataset.y = y;
   // la rotazione gira attorno al centro: sposto il riquadro dell'immagine in modo che l'angolo visibile cada in x,y
   img.style.left = x+(W-iw)/2+"px"; img.style.top = y+(H-ih)/2+"px";
+  afPaint();
 }
 for(const id of ["#vbox","#fbox"]){
   const box = $(id);
@@ -1225,11 +1228,46 @@ function cols(){
   return n>0 ? n : fr.length;
 }
 
+// ---------------------------------------------------------------- punto AF
+// Spento all'avvio. Il punto viene dai metadati (provino_meta: focus), in frazioni della foto come e' scritta nel file:
+// qui lo giro come la foto che si vede (orientamento del file piu' rotazione a mano) e lo appoggio sopra l'immagine.
+// Dice dov'era il punto AF, non se la foto e' nitida. La misura del riquadro e' indicativa: nel file non la leggiamo.
+let afOn = false;
+function afPoint(g, im){
+  const m = META[g.base], p = m && m.focus; if(!p) return null;
+  let o = m.orientation||0;
+  if(o%180 && im.naturalWidth>im.naturalHeight) o = 0;     // immagine non girata dal browser: vale la posizione del file
+  const a = (o + turnOf(g)) % 360, [x,y] = p;
+  return a===90 ? [1-y,x] : a===180 ? [1-x,1-y] : a===270 ? [y,1-x] : [x,y];
+}
+function afDraw(box, im, g){
+  let el = box.querySelector(".afbox"), no = box.querySelector(".afnone");
+  const ready = afOn && g && !isVideo(g) && im.getAttribute("src") && !im.hidden && im.naturalWidth && !im.classList.contains("low");
+  const p = ready && afPoint(g, im);
+  if(!p){ if(el) el.remove(); } else {
+    if(!el){ el = document.createElement("div"); el.className = "afbox"; box.appendChild(el); }
+    const r = im.getBoundingClientRect(), b = box.getBoundingClientRect(), d = Math.max(22, Math.max(r.width,r.height)*.04);
+    Object.assign(el.style, {width:d+"px", height:d+"px", left:r.left-b.left+p[0]*r.width-d/2+"px", top:r.top-b.top+p[1]*r.height-d/2+"px"});
+  }
+  if(!ready || p || !META[g.base]){ if(no) no.remove(); }
+  else { if(!no){ no = document.createElement("div"); no.className = "afnone"; box.appendChild(no); } no.textContent = t("af.none"); }
+}
+function afPaint(){
+  const g = curGroup();
+  afDraw($("#vbox"), $("#vpic"), g); afDraw($("#fbox"), $("#fpic"), g);
+  if(cmpIsOpen()) cpanes.forEach((p,i)=>afDraw(p.querySelector(".cbox"), p.querySelector("img"), cmpGroup(i)));
+}
+for(const b of document.querySelectorAll("[data-af]")) b.onclick = ()=>{
+  afOn = !afOn;
+  for(const x of document.querySelectorAll("[data-af]")) x.setAttribute("aria-pressed", afOn);
+  afPaint();
+};
+
 // ---------------------------------------------------------------- confronto tra due foto
 // "Compara" sotto due foto, poi il pulsante in alto: le due foto affiancate, con lo stesso zoom e lo stesso punto.
 // Si sceglie quale scaricare da qui; la scelta e' la stessa della griglia (picked).
 const cmpSel = [];                       // scatti segnati, al massimo 2
-const CZ = {m:1, x:.5, y:.5};            // ingrandimento rispetto alla foto intera e punto al centro (0..1), uguali per le due
+const CZ = {k:null, x:.5, y:.5};         // zoom (1 = 100%, null = foto intera) e punto al centro (0..1), uguali per le due
 let cmpRun = 0, cmpChose = false;        // cmpRun: ogni apertura ha il suo numero, i caricamenti vecchi si fermano
 const cpanes = [...document.querySelectorAll("#cmp .cpane")];
 function cmpIsOpen(){ return !$("#cmp").hidden; }
@@ -1258,7 +1296,7 @@ function cmpOpen(){
   if(cmpSel.length!==2 || cmpIsOpen()) return;
   // a sinistra quella che nella griglia viene prima
   const order = groups().map(g=>g.base); cmpSel.sort((a,b)=>order.indexOf(a)-order.indexOf(b));
-  Object.assign(CZ, {m:1, x:.5, y:.5}); cmpChose = false;
+  Object.assign(CZ, {k:null, x:.5, y:.5}); cmpChose = false;
   $("#cmp").hidden = false;
   cmpInfo(); cmpLoad(++cmpRun);
   $("#cclose").focus({preventScroll:true});
@@ -1280,6 +1318,7 @@ function cmpInfo(){
     b.title = t(on.length ? "cmp.unpick.tip" : "cmp.pick.tip");
     b.setAttribute("aria-pressed", on.length>0); p.classList.toggle("on", on.length>0);
   });
+  afPaint();
 }
 function cmpPick(i, keep){
   const g = cmpGroup(i), o = cmpGroup(1-i); if(!g || !o) return;
@@ -1331,52 +1370,62 @@ async function cmpLoad(run){
     }
   }
 }
-// misure di una foto nel suo riquadro, come si vede (gia' girata); fit = scala della foto intera
-function cmpGeo(i){
-  const p = cpanes[i], box = p.querySelector(".cbox"), im = p.querySelector("img");
-  if(im.hidden || !im.naturalWidth) return null;
-  const a = turnOf(cmpGroup(i)), side = a===90 || a===270, w = im.naturalWidth, h = im.naturalHeight;
-  const W = side ? h : w, H = side ? w : h, bw = box.clientWidth, bh = box.clientHeight;
-  return {box, im, a, w, h, W, H, bw, bh, fit: Math.min(bw/W, bh/H)};
+// misure delle due foto nei riquadri, come si vedono (gia' girate); fit = scala della foto intera, s = scala attuale.
+// 100% = 1 pixel della foto, 1 pixel dello schermo. Se le due foto hanno risoluzioni diverse vale per la piu' grande
+// e l'altra la segue, cosi' il soggetto ha la stessa misura da tutte e due le parti.
+function cmpGeo(){
+  const dpr = window.devicePixelRatio||1, gs = cpanes.map((p,i)=>{
+    const box = p.querySelector(".cbox"), im = p.querySelector("img");
+    if(im.hidden || !im.naturalWidth) return null;
+    const a = turnOf(cmpGroup(i)), side = a===90 || a===270, w = im.naturalWidth, h = im.naturalHeight;
+    const W = side ? h : w, H = side ? w : h, bw = box.clientWidth, bh = box.clientHeight;
+    return {box, im, a, w, h, W, H, bw, bh, long: Math.max(w,h), low: im.classList.contains("low"), fit: Math.min(bw/W, bh/H)};
+  });
+  const ok = gs.filter(Boolean), long = Math.max(0, ...ok.filter(g=>!g.low).map(g=>g.long));
+  for(const g of ok){ g.one = long ? long/g.long/dpr : 0; g.s = CZ.k===null ? g.fit : Math.max(g.fit, CZ.k*g.one); }
+  // min = la percentuale della foto intera; 0 = le foto grandi non sono ancora arrivate
+  return {gs, ok, min: long ? Math.min(1, ...ok.map(g=>g.fit/g.one)) : 0};
 }
-function cmpFull(){      // ingrandimento che corrisponde al 100% (1 pixel della foto = 1 pixel dello schermo)
-  const v = [0,1].map(cmpGeo).filter(g=>g && !g.im.classList.contains("low")).map(g=>1/(window.devicePixelRatio||1)/g.fit);
-  return v.length ? Math.max(1, ...v) : 0;
-}
+const CZMAX = 2;        // 200%
 function cmpPlace(){
-  const gs = [0,1].map(cmpGeo), ok = gs.filter(Boolean);
+  const {ok, min} = cmpGeo();
   // il punto al centro resta dentro la foto: lo stesso limite per tutte e due, cosi' non si sfasano
   for(const [k,b,d] of [["x","bw","W"],["y","bh","H"]]){
-    const half = Math.min(.5, ...ok.map(g=>g[b]/(2*g[d]*g.fit*CZ.m)));
+    const half = Math.min(.5, ...ok.map(g=>g[b]/(2*g[d]*g.s)));
     CZ[k] = Math.max(half, Math.min(1-half, CZ[k]));
   }
   for(const g of ok){
-    const s = g.fit*CZ.m, VW = g.W*s, VH = g.H*s;
+    const s = g.s, VW = g.W*s, VH = g.H*s;
     const pos = (b,v,c)=> v<=b ? b/2 : Math.min(v/2, Math.max(b-v/2, b/2 + (.5-c)*v));    // centro della foto nel riquadro
     g.im.style.width = g.w*s+"px"; g.im.style.height = g.h*s+"px";
     g.im.style.left = pos(g.bw,VW,CZ.x) - g.w*s/2 + "px"; g.im.style.top = pos(g.bh,VH,CZ.y) - g.h*s/2 + "px";
     g.im.style.transform = g.a ? `rotate(${g.a}deg)` : "";
-    g.box.classList.toggle("z", CZ.m>1);
+    g.box.classList.toggle("z", CZ.k!==null);
   }
-  const full = cmpFull();
-  $("#czfit").textContent = CZ.m<=1 || !full ? t("cmp.fit") : Math.round(CZ.m/full*100)+"%";
-  $("#czout").disabled = CZ.m<=1; $("#czfit").disabled = CZ.m<=1; $("#czin").disabled = !full || CZ.m>=full*2-1e-6;
+  afPaint();
+  const r = $("#czr"), n = $("#czn"), k = CZ.k===null ? min : Math.max(min, CZ.k);
+  r.disabled = n.disabled = !min; $("#czfit").disabled = CZ.k===null;
+  // cursore in scala logaritmica: lo stesso spostamento ingrandisce sempre della stessa proporzione
+  if(min){ r.value = Math.round(1000*Math.log(k/min)/Math.log(CZMAX/min)); r.setAttribute("aria-valuetext", Math.round(k*100)+"%"); }
+  if(document.activeElement!==n) n.value = min ? Math.round(k*100) : "";
 }
-// zoom tenendo fermo il punto (cx,cy) dello schermo nella foto i; senza punto, il centro
-function cmpZoom(m, i, cx, cy){
-  const full = cmpFull(); if(!full) return;
-  m = Math.max(1, Math.min(full*2, m));
-  const g = i===undefined ? null : cmpGeo(i);
+// zoom (1 = 100%) tenendo fermo il punto (cx,cy) dello schermo nella foto i; senza punto, il centro
+function cmpZoom(k, i, cx, cy){
+  const {gs, min} = cmpGeo(); if(!min) return;
+  const g = i===undefined ? null : gs[i];
+  let fx, fy;
+  if(g){ const r = g.im.getBoundingClientRect(); fx = Math.min(1, Math.max(0, (cx-r.left)/r.width)); fy = Math.min(1, Math.max(0, (cy-r.top)/r.height)); }
+  CZ.k = k===null || k<=min*1.001 ? null : Math.min(CZMAX, k);
   if(g){
-    const r = g.im.getBoundingClientRect(), b = g.box.getBoundingClientRect();
-    const fx = Math.min(1, Math.max(0, (cx-r.left)/r.width)), fy = Math.min(1, Math.max(0, (cy-r.top)/r.height));
-    CZ.x = fx - (cx-b.left-g.bw/2)/(g.W*g.fit*m); CZ.y = fy - (cy-b.top-g.bh/2)/(g.H*g.fit*m);
+    const b = g.box.getBoundingClientRect(), s = CZ.k===null ? g.fit : Math.max(g.fit, CZ.k*g.one);
+    CZ.x = fx - (cx-b.left-g.bw/2)/(g.W*s); CZ.y = fy - (cy-b.top-g.bh/2)/(g.H*s);
   }
-  CZ.m = m; cmpPlace();
+  cmpPlace();
 }
+function cmpStep(f, i, cx, cy){ const {min} = cmpGeo(); if(min) cmpZoom((CZ.k===null ? min : CZ.k)*f, i, cx, cy); }
 function cmpPan(i, dx, dy){
-  const g = cmpGeo(i); if(!g || CZ.m<=1) return;
-  CZ.x -= dx/(g.W*g.fit*CZ.m); CZ.y -= dy/(g.H*g.fit*CZ.m); cmpPlace();
+  const g = cmpGeo().gs[i]; if(!g || CZ.k===null) return;
+  CZ.x -= dx/(g.W*g.s); CZ.y -= dy/(g.H*g.s); cmpPlace();
 }
 cpanes.forEach((p,i)=>{
   const box = p.querySelector(".cbox");
@@ -1385,30 +1434,48 @@ cpanes.forEach((p,i)=>{
   box.addEventListener("pointermove", e=>{
     if(!pan) return;
     if(!pan.moved && Math.hypot(e.clientX-pan.x, e.clientY-pan.y) < 4) return;
-    pan.moved = true; if(CZ.m>1) box.classList.add("drag");
+    pan.moved = true; if(CZ.k!==null) box.classList.add("drag");
     cmpPan(i, e.clientX-pan.x, e.clientY-pan.y); pan.x = e.clientX; pan.y = e.clientY;
   });
   box.addEventListener("pointerup", e=>{
     if(!pan) return; const moved = pan.moved; pan = null; box.classList.remove("drag");
-    if(!moved) cmpZoom(CZ.m>1 ? 1 : cmpFull(), i, e.clientX, e.clientY);
+    if(!moved) cmpZoom(CZ.k===1 ? null : 1, i, e.clientX, e.clientY);   // clic: 100%, e da li' foto intera
   });
   box.addEventListener("pointercancel", ()=>{ pan = null; box.classList.remove("drag"); });
   // due dita sul trackpad: sposta; pizzico (o Ctrl+rotella): zoom
   box.addEventListener("wheel", e=>{ e.preventDefault();
-    if(e.ctrlKey) cmpZoom(CZ.m*Math.exp(-e.deltaY*.01), i, e.clientX, e.clientY); else cmpPan(i, -e.deltaX, -e.deltaY); }, {passive:false});
+    if(e.ctrlKey) cmpStep(Math.exp(-e.deltaY*.01), i, e.clientX, e.clientY); else cmpPan(i, -e.deltaX, -e.deltaY); }, {passive:false});
   p.querySelector("[data-cpick]").onclick = ()=>cmpPick(i);
   for(const b of p.querySelectorAll("[data-cturn]")) b.onclick = ()=>{ const g = cmpGroup(i); if(g){ turnShot(g, +b.dataset.cturn); cmpPlace(); } };
 });
 if(window.ResizeObserver) new ResizeObserver(()=>{ if(cmpIsOpen()) cmpPlace(); }).observe($("#cmp .cpanes"));
-$("#czin").onclick = ()=>cmpZoom(CZ.m*1.5);
-$("#czout").onclick = ()=>cmpZoom(CZ.m/1.5);
-$("#czfit").onclick = ()=>cmpZoom(1);
+$("#czfit").onclick = ()=>cmpZoom(null);
+$("#czr").addEventListener("input", e=>{
+  const {min} = cmpGeo(); if(!min) return;
+  const k = min*Math.pow(CZMAX/min, e.target.value/1000);
+  cmpZoom(Math.abs(k-1)<.03 ? 1 : k);              // vicino al 100% si ferma esattamente li'
+});
+$("#czr").addEventListener("pointerup", e=>e.target.blur());      // finito di trascinare, le frecce tornano a scegliere la foto
+$("#czr").addEventListener("keydown", e=>{ if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); cmpClose(); } });
+$("#czn").addEventListener("focus", e=>setTimeout(()=>e.target.select(), 0));
+$("#czn").addEventListener("keydown", e=>{
+  if(e.key!=="Enter" && e.key!=="Escape") return;
+  e.preventDefault(); e.stopPropagation();
+  if(e.key==="Escape") e.target.value = "";        // annulla: torna la percentuale di prima
+  e.target.blur(); cmpPct();
+});
+$("#czn").addEventListener("blur", cmpPct);
+function cmpPct(){
+  const raw = $("#czn").value.replace("%","").replace(",",".").trim(), v = parseFloat(raw), {min} = cmpGeo();
+  const now = CZ.k===null ? min : CZ.k;
+  if(v>0 && Math.round(now*100)!==v) cmpZoom(v/100); else cmpPlace();
+}
 $("#cclose").onclick = cmpClose;
 function cmpKey(e){
   if(!cmpIsOpen()) return false;       // col confronto aperto i tasti della griglia non agiscono sotto
   if(e.metaKey || e.ctrlKey || e.altKey) { if("ap".includes(e.key.toLowerCase())) e.preventDefault(); return true; }
   const f = {Escape: cmpClose, ArrowLeft: ()=>cmpPick(0,true), ArrowRight: ()=>cmpPick(1,true),
-             "+": ()=>cmpZoom(CZ.m*1.5), "=": ()=>cmpZoom(CZ.m*1.5), "-": ()=>cmpZoom(CZ.m/1.5), "0": ()=>cmpZoom(1)}[e.key];
+             "+": ()=>cmpStep(1.25), "=": ()=>cmpStep(1.25), "-": ()=>cmpStep(.8), "0": ()=>cmpZoom(null)}[e.key];
   if(f){ e.preventDefault(); f(); }
   return true;
 }

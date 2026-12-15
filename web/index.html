@@ -96,6 +96,7 @@
     <button class="quiet" id="vsel"></button>
     <button class="quiet rot" id="vrotL" data-i18n-aria="view.rotL" data-i18n-title="view.rotL.tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5v5h5"/><path d="M4.9 9.5a8 8 0 1 1-.6 5"/></svg><span data-i18n="view.rotL.lbl"></span></button>
     <button class="quiet rot r" id="vrotR" data-i18n-aria="view.rotR" data-i18n-title="view.rotR.tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5v5h5"/><path d="M4.9 9.5a8 8 0 1 1-.6 5"/></svg><span data-i18n="view.rotR.lbl"></span></button>
+    <button class="quiet" data-af aria-pressed="false" data-i18n="af.btn" data-i18n-title="af.tip"></button>
     <button class="quiet" id="vfull" data-i18n="view.full"></button>
   </div>
   <p class="vhint" data-i18n="view.hint"></p>
@@ -115,6 +116,7 @@
     <button class="quiet" id="fsel"></button>
     <button class="quiet rot" id="frotL" data-i18n-aria="view.rotL" data-i18n-title="view.rotL.tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5v5h5"/><path d="M4.9 9.5a8 8 0 1 1-.6 5"/></svg><span data-i18n="view.rotL.lbl"></span></button>
     <button class="quiet rot r" id="frotR" data-i18n-aria="view.rotR" data-i18n-title="view.rotR.tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5v5h5"/><path d="M4.9 9.5a8 8 0 1 1-.6 5"/></svg><span data-i18n="view.rotR.lbl"></span></button>
+    <button class="quiet" data-af aria-pressed="false" data-i18n="af.btn" data-i18n-title="af.tip"></button>
     <button class="quiet" id="fclose" data-i18n="view.close"></button>
   </div>
 </div>
@@ -123,9 +125,13 @@
   <div class="fcap chead">
     <span class="chint" data-i18n="cmp.hint"></span>
     <span class="spacer"></span>
-    <button class="quiet" id="czout" data-i18n-aria="cmp.zoomOut" data-i18n-title="cmp.zoomOut.tip">−</button>
-    <button class="quiet cpct" id="czfit" data-i18n-title="cmp.zoomFit.tip"></button>
-    <button class="quiet" id="czin" data-i18n-aria="cmp.zoomIn" data-i18n-title="cmp.zoomIn.tip">+</button>
+    <button class="quiet" data-af aria-pressed="false" data-i18n="af.btn" data-i18n-title="af.tip"></button>
+    <button class="quiet" id="czfit" data-i18n="cmp.fit"></button>
+    <div class="czoom">
+      <label for="czr">Zoom</label>
+      <input type="range" id="czr" min="0" max="1000" step="1" value="0" disabled>
+      <span class="cpct"><input type="text" id="czn" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="6" data-i18n-aria="cmp.pct" data-i18n-title="cmp.pct.tip" disabled>%</span>
+    </div>
     <button class="quiet" id="cclose" data-i18n="view.close"></button>
   </div>
   <div class="cpanes">

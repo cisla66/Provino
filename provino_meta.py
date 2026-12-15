@@ -147,6 +147,9 @@ def parse(buf):
         if serial:
             meta["serial"] = serial
     meta.update(_recipe(buf))
+    focus = _focus(buf, meta.get("width"), meta.get("height"))
+    if focus:
+        meta["focus"] = focus
     # verticale? o lo dice l'orientamento (pixel orizzontali da girare) o i pixel sono gia' verticali
     if meta.get("orientation") in (90, 270) or (meta.get("height", 0) > meta.get("width", 0) > 0):
         meta["portrait"] = True
@@ -232,6 +235,28 @@ def _recipe(buf):
     if st is not None:
         r["shutter"] = SHUTTER.get(st, "?")
     return r
+
+
+def _focus(buf, w, h):
+    """Punto AF come frazione (0..1) di larghezza e altezza, nei pixel come sono scritti nel file (prima di
+    girarli secondo l'orientamento). FocusPixel (0x1023) e' nella scala dell'immagine che lo contiene: nel JPG
+    6240x4160, nell'anteprima del RAF 4416x2944. Verificato con la X-Pro3 (punto singolo, AF-S), 15 dic 2026.
+    Con la messa a fuoco manuale (0x1021 = 1) non c'e' un punto AF da mostrare."""
+    m = buf.find(b"FUJIFILM\x0c\x00\x00\x00")
+    if m < 0 or not w or not h:
+        return None
+    mn = buf[m:]
+    try:
+        (off,) = struct.unpack("<I", mn[8:12])
+    except struct.error:
+        return None
+    d = _ifd(mn, off, "<")
+    if _val(d.get(0x1021), "<") == 1:
+        return None
+    x, y = _val(d.get(0x1023), "<", 0), _val(d.get(0x1023), "<", 1)
+    if not x or not y or x >= w or y >= h:
+        return None
+    return [round(x / w, 4), round(y / h, 4)]
 
 
 def _s8(v):

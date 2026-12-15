@@ -466,10 +466,19 @@ html.native body.split .cmpbar{margin-right:var(--vw)}
 html.native .cmpbar .quiet{border:0;border-radius:6px;background:var(--fill);color:var(--ink);font-weight:600;padding:6px 12px}
 html.native .cmpbar .quiet:disabled{opacity:.4}
 html.native .cmpbar .quiet.ready{background:var(--accent);color:#fff}
+/* punto AF: riquadro sopra la foto, posizione e misura da app.js */
+.afbox{position:absolute;z-index:1;border:2px solid #4be36a;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.6),inset 0 0 0 1px rgba(0,0,0,.6);pointer-events:none}
+.afnone{position:absolute;z-index:1;left:50%;top:10px;transform:translateX(-50%);background:rgba(0,0,0,.7);color:#fff;border-radius:6px;padding:4px 10px;font-size:12px;pointer-events:none;white-space:nowrap}
+[data-af][aria-pressed=true],html.native .vcap [data-af][aria-pressed=true],html.native .fcap [data-af][aria-pressed=true]{background:#2c8f43;border-color:#2c8f43;color:#fff}
 /* confronto tra due foto: zoom e spostamento uguali per tutte e due */
 .cmp .chead{margin:0 0 12px}
 .chint{color:var(--ink-soft);font-size:12px}
-.cpct{min-width:104px;text-align:center}
+.czoom{display:flex;align-items:center;gap:10px;margin:0 10px;color:var(--ink);font-size:14px}
+.czoom input[type=range]{width:180px;margin:0;accent-color:var(--ink);cursor:pointer}
+.czoom input:disabled{opacity:.4;cursor:default}
+.cpct{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);border-radius:6px;padding:0 9px 0 4px}
+.cpct:focus-within{border-color:var(--ink)}
+.cpct input{width:44px;padding:7px 0;border:0;outline:0;background:none;color:inherit;font:inherit;text-align:right;font-variant-numeric:tabular-nums;cursor:text}
 .cpanes{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .cpane{min-width:0;min-height:0;display:flex;flex-direction:column}
 .cbox{position:relative;flex:1;min-height:0;overflow:hidden;cursor:zoom-in;user-select:none;-webkit-user-select:none;touch-action:none}
