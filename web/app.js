@@ -878,7 +878,7 @@ function viewerPaint(){
   const on = g && wanted(g).some(f=>picked.has(f.handle));
   for(const id of ["#vsel","#fsel"]){ const b=$(id); b.textContent = t(on?"view.selected":"view.sel"); b.setAttribute("aria-pressed", !!on); b.disabled = !g; }
   $("#vfull").disabled = !g;
-  $("#vrot").disabled = $("#frot").disabled = !g || isVideo(g);
+  for(const b of document.querySelectorAll(".rot")) b.disabled = !g || isVideo(g);
   applyTurn();
   const name = g ? g.base.replace(/^_/,"") : "";
   const c = g && bigCache.get(g.base);
@@ -1185,7 +1185,8 @@ document.addEventListener("dblclick", e=>{
 });
 $("#vfull").onclick = openFull;
 $("#fclose").onclick = closeFull;
-$("#vrot").onclick = $("#frot").onclick = e=>turnCur(e.shiftKey ? 90 : -90);
+$("#vrotL").onclick = $("#frotL").onclick = ()=>turnCur(-90);
+$("#vrotR").onclick = $("#frotR").onclick = ()=>turnCur(90);
 $("#fprev").onclick = ()=>step(-1);
 $("#fnext").onclick = ()=>step(1);
 $("#vsel").onclick = $("#fsel").onclick = toggleCur;

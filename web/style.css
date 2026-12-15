@@ -185,6 +185,10 @@ body.vdrag, body.vdrag *{cursor:col-resize!important;user-select:none!important;
 .vhint{color:var(--ink-soft);font-size:12px;margin:8px 0 0}
 .frame.cur .photo{border-color:#fff;box-shadow:0 0 0 2px var(--ink)}
 .full{position:fixed;inset:0;z-index:20;background:#141413;display:flex;flex-direction:column;padding:14px 18px}
+.rot{display:inline-flex;align-items:center;align-self:stretch}
+.rot svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rot.r svg{transform:scaleX(-1)}
+.rot+.rot{margin-left:-4px}
 .full .fcap{margin-top:10px}
 .full .vtitle{flex:0 1 auto}
 .fnav{background:none;border:1px solid var(--line);border-radius:6px;padding:6px 12px;color:var(--ink-soft);font-size:16px}
