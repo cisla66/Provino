@@ -13,10 +13,12 @@
     <p>Provino shows thumbnails of every shot on your Fujifilm camera or card, lets you pick the ones you want and downloads only those, over Wi-Fi, USB cable or from a card reader.</p>
     <p xml:lang="it">Provino mostra le miniature di tutti gli scatti della tua Fujifilm o della scheda, ti fa scegliere quelli che vuoi e scarica solo quelli, via Wi-Fi, con il cavo USB o dal lettore di schede.</p>
     <ul>
-      <li>RAW+JPG grouped in a single frame, filters by file type and film simulation</li>
-      <li xml:lang="it">RAW+JPG raggruppati in un solo provino, filtri per tipo di file e simulazione pellicola</li>
+      <li>RAW+JPG grouped in a single frame, filters by file type, film simulation, shutter speed, ISO and focal length</li>
+      <li xml:lang="it">RAW+JPG raggruppati in un solo provino, filtri per tipo di file, simulazione pellicola, tempo di posa, ISO e focale</li>
       <li>META panel with the full recipe, shooting data and histogram</li>
       <li xml:lang="it">Pannello META con la ricetta completa, i dati di scatto e l'istogramma</li>
+      <li>Compare two photos side by side, rotate them in view and see the AF point</li>
+      <li xml:lang="it">Confronto di due foto affiancate, rotazione in visione e punto di messa a fuoco</li>
       <li>Downloads into folders by date and/or type; asks before overwriting</li>
       <li xml:lang="it">Download in cartelle per data e/o tipo; chiede prima di sovrascrivere</li>
       <li>Read-only: it never deletes, changes or formats anything on the card</li>
@@ -65,6 +67,11 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.1.5" date="2026-12-15" type="stable">
+      <description>
+        <p>Filters for shutter speed, ISO and focal length. Compare two photos side by side with linked zoom, rotate the photo in view (the file doesn't change), show the AF point and the focus mode.</p>
+      </description>
+    </release>
     <release version="1.1.4" date="2026-11-21" type="stable">
       <description>
         <p>Photos without a Fujifilm recipe show "Copy recipe" greyed out and not clickable. English singular and plural fixed ("1 photo"). Files are filed under the shooting day, not the edit day.</p>

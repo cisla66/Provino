@@ -29,8 +29,8 @@ Con il lettore di schede funziona con qualsiasi Fujifilm; con la X-Pro3 e la X10
 > Independent project, not affiliated with FUJIFILM Corporation.
 > Progetto indipendente, non affiliato a FUJIFILM Corporation.
 
-**Status / Stato:** version **1.1.4**: native apps for Mac (`.dmg`) and GNOME/Linux (AppImage). New: a color for each day, pick by date, one folder per event, "Show all" queue.
-Versione **1.1.4**: app native per Mac (`.dmg`) e GNOME/Linux (AppImage). Novità: colore per ogni giornata, scelta per data, cartella per l'evento, coda «Mostra tutti».
+**Status / Stato:** version **1.1.5**: native apps for Mac (`.dmg`) and GNOME/Linux (AppImage). New: filters for shutter speed, ISO and focal length, compare two photos side by side, rotate the photo in view, show the focus point.
+Versione **1.1.5**: app native per Mac (`.dmg`) e GNOME/Linux (AppImage). Novità: filtri per tempo di posa, ISO e focale, confronto di due foto affiancate, rotazione della foto in visione, punto di messa a fuoco.
 
 [English](#english) · [Italiano](#italiano) · Website and guide / Sito e guida: [cisla66.github.io/Provino](https://cisla66.github.io/Provino/)
 
@@ -41,9 +41,12 @@ Versione **1.1.4**: app native per Mac (`.dmg`) e GNOME/Linux (AppImage). Novit�
 ### What it does
 - Thumbnails of every shot, RAW+JPG grouped into a single frame; each day has its own color.
 - Pick with the **JPG** / **RAF** labels, Shift+click, drag box, "All …" or **By date…** (tick the days and Provino picks their photos).
-- Filters by file type and by film simulation.
+- Filters by file type, film simulation, **shutter speed, ISO and focal length**, all combinable. Filters only change what you see: what you picked stays picked.
 - Large photo next to the grid or full screen, 100% zoom.
-- **META** panel: the full recipe (film, grain, Color Chrome, white balance, dynamic range…) and shooting data; "Copy recipe" copies it as text.
+- **Compare** two photos side by side: tick "Compare" under two shots and zoom and position move together. Zoom with the slider or type the exact percentage, then choose which one to download.
+- **Rotate** the photo in view, left or right. Only the view changes: the file stays as it is.
+- **Focus** shows where the AF point was when the photo was taken (checked on the X-Pro3 with a single point).
+- **META** panel: the full recipe (film, grain, Color Chrome, white balance, dynamic range…), shooting data and focus mode; "Copy recipe" copies it as text.
 - Downloads into one folder per day or **one folder per event** (`2026_10_30_EventName`), with subfolders by type (RAF, JPG, VIDEO) if you like.
 - **Show all**: the download queue with thumbnails and status, with the current file always in the middle.
 - Asks what to do when a file already exists. If the connection drops, no half-written files are left and the missing ones are selected again.
@@ -81,9 +84,12 @@ Provino never deletes, changes or formats anything on the card. It never overwri
 ### Cosa fa
 - Miniature di tutti gli scatti, con RAW+JPG raggruppati in un solo provino; ogni giornata ha il suo colore.
 - Scegli con le etichette **JPG** / **RAF**, Maiusc+clic, riquadro, «Tutti i …» o **Per data…** (spunti i giorni e Provino sceglie le loro foto).
-- Filtri per tipo di file e per simulazione pellicola.
+- Filtri per tipo di file, simulazione pellicola, **tempo di posa, ISO e focale**, tutti combinabili. I filtri cambiano solo cosa vedi: quello che hai scelto resta scelto.
 - Foto grande accanto alla griglia o a tutto schermo, zoom al 100%.
-- Pannello **META**: la ricetta completa (pellicola, grana, Color Chrome, bilanciamento del bianco, gamma dinamica…) e i dati di scatto; «Copia ricetta» la copia come testo.
+- **Compara** due foto affiancate: spunti «Compara» sotto due scatti e zoom e posizione si muovono insieme. Regoli lo zoom con il cursore o scrivi la percentuale esatta, poi scegli quale scaricare.
+- **Ruota** la foto che stai guardando, a sinistra o a destra. Cambia solo la vista: il file resta com'è.
+- **Fuoco** mostra dove era il punto AF al momento dello scatto (controllato sulla X-Pro3 con il punto singolo).
+- Pannello **META**: la ricetta completa (pellicola, grana, Color Chrome, bilanciamento del bianco, gamma dinamica…), i dati di scatto e il modo di messa a fuoco; «Copia ricetta» la copia come testo.
 - Download in una cartella per ogni giorno o in **una cartella per l'evento** (`2026_10_30_NomeEvento`), con sottocartelle per tipo (RAF, JPG, VIDEO) se vuoi.
 - **Mostra tutti**: la coda dello scaricamento con miniature e stato, con il file in corso sempre al centro.
 - Se un file c'è già, chiede cosa fare. Se il collegamento cade, nessun file resta a metà e quelli mancanti tornano selezionati.

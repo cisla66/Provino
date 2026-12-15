@@ -328,6 +328,7 @@ class ProvinoApp(Adw.Application):
                   "k_photos": "Scelta delle foto", "k_all": "Scegli tutto quello che vedi", "k_none": "Deseleziona tutto",
                   "k_space": "Scegli o togli la foto corrente", "k_move": "Passa da una foto all'altra",
                   "k_view": "Foto grande", "k_full": "Foto intera, poi 100%", "k_back": "Torna alla griglia",
+                  "k_rotl": "Ruota a sinistra", "k_rotr": "Ruota a destra",
                   "k_app": "Generale", "k_dl": "Scarica i file scelti",
                   "menu_q": "Vuoi Provino tra le applicazioni, con la sua icona?", "menu_add": "Aggiungi",
                   "menu_done": "Provino è tra le applicazioni", "menu_fail": "Non sono riuscito ad aggiungerlo",
@@ -382,6 +383,7 @@ class ProvinoApp(Adw.Application):
                   "k_photos": "Picking photos", "k_all": "Pick everything you see", "k_none": "Deselect all",
                   "k_space": "Pick or unpick the current photo", "k_move": "Move between photos",
                   "k_view": "Large photo", "k_full": "Full photo, then 100%", "k_back": "Back to the grid",
+                  "k_rotl": "Rotate left", "k_rotr": "Rotate right",
                   "k_app": "General", "k_dl": "Download the picked files",
                   "menu_q": "Add Provino to your applications, with its icon?", "menu_add": "Add",
                   "menu_done": "Provino is in your applications", "menu_fail": "Couldn't add it",
@@ -1532,7 +1534,8 @@ class ProvinoApp(Adw.Application):
         groups = [
             (T("k_photos"), [("<Control>a", T("k_all")), ("Escape", T("k_none")), ("space", T("k_space")),
                              ("Left Right Up Down", T("k_move"))]),
-            (T("k_view"), [("f", T("k_full")), ("Escape", T("k_back"))]),
+            (T("k_view"), [("f", T("k_full")), ("r", T("k_rotl")), ("<Shift>r", T("k_rotr")),
+                           ("Escape", T("k_back"))]),
             (T("k_app"), [("<Control>Return", T("k_dl")), ("<Control>comma", T("prefs")),
                           ("<Control>question", T("keys")), ("<Control>q", T("quit"))]),
         ]
