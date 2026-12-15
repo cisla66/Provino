@@ -861,6 +861,7 @@ $("#viewToggle").onclick = ()=>{
   split = !split;
   if(!split) document.body.classList.remove("metaon"); else if(vtab==="meta") document.body.classList.add("metaon");
   layout(); if(split) loadBig();
+  if(cur) gridCenter([cur], cur);       // le colonne cambiano: la foto che stavi guardando resta in vista
 };
 
 function setCur(base, scroll){
@@ -886,7 +887,7 @@ function viewerPaint(){
   const on = g && wanted(g).some(f=>picked.has(f.handle));
   for(const id of ["#vsel","#fsel"]){ const b=$(id); b.textContent = t(on?"view.selected":"view.sel"); b.setAttribute("aria-pressed", !!on); b.disabled = !g; }
   $("#vfull").disabled = !g;
-  for(const b of document.querySelectorAll(".rot")) b.disabled = !g || isVideo(g);
+  for(const b of document.querySelectorAll("#vrotL,#vrotR,#frotL,#frotR")) b.disabled = !g || isVideo(g);
   applyTurn();
   const name = g ? g.base.replace(/^_/,"") : "";
   const c = g && bigCache.get(g.base);

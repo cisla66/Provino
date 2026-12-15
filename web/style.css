@@ -179,6 +179,7 @@ body.vdrag, body.vdrag *{cursor:col-resize!important;user-select:none!important;
 .vmsg:empty{display:none}
 .vcap,.fcap{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
 .vtitle{display:flex;flex-direction:column;min-width:0;flex:1}
+.vcap .vtitle{flex:1 0 170px}
 .vtitle b{font-stretch:112%;font-weight:600;font-size:16px}
 .vtitle span{color:var(--ink-soft);font-size:12px}
 #vsel[aria-pressed=true],#fsel[aria-pressed=true]{background:var(--pencil);border-color:var(--pencil);color:#fff}
